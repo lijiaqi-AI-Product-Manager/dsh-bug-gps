@@ -22,6 +22,7 @@ import { DEFAULT_OBSERVE_MS, EVALUATOR_VERSION, hasPositiveCheck, validateCase }
 import { parseCommand, startDevServer } from './devserver.js';
 import { EnvBlockedError, TestDefinitionError } from './errors.js';
 import { httpUrl } from './step-input.js';
+import { saveCasePair } from './evidence-store.js';
 import { validateCaseId } from './case-id.js';
 import { withBaseline } from './baseline.js';
 import { canonicalJson, resolutionChanges } from './canonical.js';
@@ -140,24 +141,31 @@ export function warmupPage(browser, testCase, { signal } = {}) {
  * Reproduces on the current (baseline) code and, only if REPRODUCED, writes case + lock.
  * `steps` is the user's recording and stays authoritative. `minimizedSteps` (optional) is kept
  * for reading and localization only: a shortened case can lose the trigger while still showing
- * the same symptom, so it never decides a verdict. With `serverReady`, the caller already runs
- * this case's managed server (and owns the binding snapshots). Returns { status, caseId?, lock? }.
+ * the same symptom, so it never decides a verdict. The outer binding must
+ * still hold after server shutdown before the pair is made visible.
  */
-export async function lockCase(browser, env, repoDir, testCase, { baseUrl, runs = 3, id = shortId(), signal, serverReady = false } = {}) {
+export async function lockCase(browser, env, repoDir, testCase, { baseUrl, runs = 3, id = shortId(), signal } = {}) {
   validateCaseId(id);
   validateCase(testCase);
   const serve = normalizeServe(testCase.serve);
-  if (serve && !serverReady) {
-    try {
-      const b = await withManagedServer(repoDir, serve, (url) => lockCase(browser, env, repoDir, { ...testCase, serve }, { baseUrl: url, runs, id, signal, serverReady: true }), { warmup: warmupPage(browser, testCase, { signal }), subprocess: env?.subprocess, signal });
-      if (b.treeAfter !== b.treeBefore) return { status: Verdict.STALE, reason: 'files changed while locking' };
-      return b.result;
-    } catch (err) {
-      if (signal?.aborted) return { status: Status.ABORTED, reason: err.message };
-      if (err instanceof EnvBlockedError) return { status: Status.ENV_BLOCKED, reason: err.message, hint: err.hint };
-      throw err;
-    }
+  const prepare = url => prepareLock(browser, env, repoDir, testCase, { baseUrl: url, runs, id, signal });
+  if (!serve) return commitLock(repoDir, await prepare(baseUrl), { signal });
+  try {
+    const bound = await withManagedServer(repoDir, serve, prepare, { warmup: warmupPage(browser, testCase, { signal }), subprocess: env?.subprocess, signal });
+    return await commitLock(repoDir, bound.result, { bound, signal });
+  } catch (err) {
+    if (signal?.aborted) return { status: Status.ABORTED, reason: err.message };
+    if (err instanceof EnvBlockedError) return { status: Status.ENV_BLOCKED, reason: err.message, hint: err.hint };
+    throw err;
   }
+}
+
+// DSH can minimize on the same already-running server. A successful preparation
+// carries no caseId and cannot be exposed as a saved case.
+export async function prepareLock(browser, env, repoDir, testCase, { baseUrl, runs = 3, id, signal }) {
+  validateCaseId(id);
+  validateCase(testCase);
+  const serve = normalizeServe(testCase.serve);
   const observeMs = testCase.observeMs ?? DEFAULT_OBSERVE_MS;
   const baselineTree = await snapshotTree(repoDir);
   const contract = { ...testCase, observeMs };
@@ -171,12 +179,6 @@ export async function lockCase(browser, env, repoDir, testCase, { baseUrl, runs 
     if (redMinimized.status === Status.REPRODUCED && redMinimized.signatureKey === red.signatureKey) minimizedSteps = testCase.minimizedSteps;
   }
   if ((await snapshotTree(repoDir)) !== baselineTree) return { status: Verdict.STALE, reason: 'files changed while locking' };
-  const dir = join(casesDir(repoDir), id);
-  await mkdir(casesDir(repoDir), { recursive: true });
-  try { await mkdir(dir); } catch (err) {
-    if (err.code === 'EEXIST') throw new TestDefinitionError(`case "${id}" already exists; choose a new id to preserve the saved contract`);
-    throw err;
-  }
   const body = {
     schema: CASE_SCHEMA,
     id,
@@ -201,9 +203,23 @@ export async function lockCase(browser, env, repoDir, testCase, { baseUrl, runs 
     env: envFingerprint(env, baseUrl),
     lockedAt: new Date().toISOString(),
   };
-  await writeFile(join(dir, 'case.json'), JSON.stringify(body, null, 2));
-  await writeFile(join(dir, 'lock.json'), JSON.stringify(lock, null, 2));
-  return { status: Status.REPRODUCED, caseId: id, lock, red };
+  return { status: Status.REPRODUCED, body, lock, red };
+}
+
+export async function commitLock(repoDir, prepared, { bound, signal } = {}) {
+  if (signal?.aborted) return { status: Status.ABORTED };
+  const { body, lock, red } = prepared;
+  if ((bound && bound.treeAfter !== bound.treeBefore)
+    || (lock?.binding === 'managed' && (!bound || !bound.treeBefore || bound.treeBefore !== lock.baselineTree))) {
+    return { status: Verdict.STALE, reason: 'files changed while locking' };
+  }
+  if (!lock) return prepared;
+  try { await saveCasePair(repoDir, body, lock, signal); }
+  catch (err) {
+    if (signal?.aborted) return { status: Status.ABORTED };
+    throw err;
+  }
+  return { status: Status.REPRODUCED, caseId: body.id, lock, red };
 }
 
 export async function loadCase(repoDir, id) {

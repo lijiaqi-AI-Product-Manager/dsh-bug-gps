@@ -9,7 +9,7 @@ import { launchBrowser } from '../core/browser.js';
 import { startRecording } from '../core/recorder.js';
 import { reproduce, Status } from '../core/reproduce.js';
 import { minimize } from '../core/minimize.js';
-import { hashCase, hashLock, loadCase, lockCase, normalizeServe, RUN_SCHEMA, verifyCase, Verdict, warmupPage, withManagedServer } from '../core/caselock.js';
+import { hashCase, hashLock, loadCase, prepareLock, commitLock, normalizeServe, RUN_SCHEMA, verifyCase, Verdict, warmupPage, withManagedServer } from '../core/caselock.js';
 import { DEFAULT_OBSERVE_MS, EVALUATOR_VERSION, hasPositiveCheck, validateCase } from '../core/oracle.js';
 import { snapshotTree } from '../core/snapshot.js';
 import { EnvBlockedError, TestDefinitionError } from '../core/errors.js';
@@ -230,19 +230,22 @@ export function createToolSpecs({ resolveCwd, guardActive, onProject = () => {},
           // returns the best confirmed result so far instead of keeping the user waiting.
           m = await minimize(env.browser, testCase, { baseUrl: url, signature: red.signature, maxMs: 90_000, late: red.late, signal: exec.signal });
           const minimizedSteps = m?.confirmed && m.minimizedSteps < m.originalSteps ? m.testCase.steps : undefined;
-          const locked = await lockCase(env.browser, env, cwd, { ...testCase, minimizedSteps }, { baseUrl: url, id, signal: exec.signal, serverReady: Boolean(serve) });
-          return { red, m, minimizedSteps, locked };
+          const prepared = await prepareLock(env.browser, env, cwd, { ...testCase, minimizedSteps }, { baseUrl: url, id, signal: exec.signal });
+          return { red, m, minimizedSteps, prepared };
         };
         let out;
+        let bound;
         if (serve) {
           const b = await withManagedServer(cwd, serve, work, { warmup: warmupPage(env.browser, testCase, { signal: exec.signal }), subprocess, signal: exec.signal });
           if (b.treeAfter !== b.treeBefore) return { status: Verdict.STALE, message: 'files changed while locking', next: LOCK_NEXT[Verdict.STALE] };
+          bound = b;
           out = b.result;
         } else {
           out = await work(args.url);
         }
-        if (!out.locked) return out;
-        const { red, m, minimizedSteps, locked } = out;
+        if (!out.prepared) return out;
+        const { red, m, minimizedSteps, prepared } = out;
+        const locked = await commitLock(cwd, prepared, { bound, signal: exec.signal });
         if (!locked.caseId) return { status: locked.status, message: 'the bug did not reproduce consistently at lock time', reason: locked.reason ?? null, next: LOCK_NEXT[locked.status] ?? NEXT[locked.status] };
         lockedHere.set(caseKey(cwd, id), { caseSha256: locked.lock.caseSha256, lockSha256: hashLock(locked.lock) });
         const kept = Boolean(locked.lock.redMinimized?.kept);
