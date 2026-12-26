@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // BugGPS CLI: the same core functions the DSH tools call, plus `demo` (a ready-to-run seeded
 // project) and `doctor` (environment check).
-import { parseArgs } from 'node:util';
+import { parseCommandLine, requireOption, UsageError } from '../src/cli/options.js';
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -11,7 +11,7 @@ import { launchBrowser } from '../src/core/browser.js';
 import { startRecording } from '../src/core/recorder.js';
 import { reproduce } from '../src/core/reproduce.js';
 import { minimize } from '../src/core/minimize.js';
-import { lockCase, normalizeServe, verifyCase } from '../src/core/caselock.js';
+import { loadCase, lockCase, normalizeServe, verifyCase } from '../src/core/caselock.js';
 import { validateCase } from '../src/core/oracle.js';
 import { parseCaseText } from '../src/core/case-input.js';
 import { EnvBlockedError, TestDefinitionError } from '../src/core/errors.js';
@@ -36,30 +36,21 @@ const USAGE = `buggps <command> [options]
 
   common: --json  --browser-path <chrome/edge exe>  --headed  --version`;
 
-const { positionals, values: o } = parseArgs({
-  allowPositionals: true,
-  options: {
-    url: { type: 'string' }, start: { type: 'string', default: '/' }, out: { type: 'string' },
-    case: { type: 'string' }, runs: { type: 'string', default: '3' }, strategy: { type: 'string', default: 'units' },
-    'max-trials': { type: 'string', default: '80' }, repo: { type: 'string', default: '.' }, id: { type: 'string' },
-    serve: { type: 'string' }, 'serve-url': { type: 'string' },
-    json: { type: 'boolean', default: false }, 'browser-path': { type: 'string' }, headed: { type: 'boolean', default: false },
-    help: { type: 'boolean', short: 'h', default: false },
-    version: { type: 'boolean', short: 'v', default: false },
-  },
-});
-
-const cmd = positionals[0];
-if (o.version) { console.log(o.json ? JSON.stringify(packageIdentity) : packageIdentity.version); process.exit(0); }
-if (!cmd || o.help) { console.log(USAGE); process.exit(o.help ? 0 : 64); }
-if (!['demo', 'doctor', 'record', 'reproduce', 'minimize', 'lock', 'verify'].includes(cmd)) { console.error(USAGE); process.exit(64); }
-const need = (k) => { if (!o[k]) { console.error(`missing --${k}\n\n${USAGE}`); process.exit(64); } return o[k]; };
+let o = { json: process.argv.slice(2).includes('--json') };
+let cmd;
+const need = (k) => requireOption(o, k);
 const print = (human, data) => console.log(o.json ? JSON.stringify(data, null, 2) : human);
 
 let env;
 let preparedCase;
 let preparedConfig;
+let trustedServe;
 try {
+  const { positionals, values } = parseCommandLine(process.argv.slice(2));
+  o = values;
+  cmd = positionals[0];
+  if (o.version) { console.log(o.json ? JSON.stringify(packageIdentity) : packageIdentity.version); process.exit(0); }
+  if (o.help) { console.log(USAGE); process.exit(0); }
   if (cmd === 'demo') process.exitCode = await demo(positionals[1] ?? 'buggps-demo');
   else if (cmd === 'doctor') process.exitCode = await doctor();
   else {
@@ -69,11 +60,26 @@ try {
       preparedCase = applyProjectConfig(input, preparedConfig);
       validateCase(preparedCase);
     }
+    if (cmd === 'lock') {
+      trustedServe = await serveFor(resolve(o.repo), preparedConfig);
+      if (!trustedServe) need('url');
+    }
+    if (cmd === 'verify') {
+      let prior;
+      try { prior = await loadCase(resolve(o.repo), o.id); }
+      catch { throw new TestDefinitionError('Cannot read the locked case. Check --id, --repo and the saved case and lock files.'); }
+      if (!prior.body?.serve) need('url');
+    }
     env = await launchBrowser({ executablePath: o['browser-path'], headless: !(cmd === 'record' || o.headed) });
     process.exitCode = await run();
   }
 } catch (err) {
-  if (err instanceof EnvBlockedError) { print(`ENV_BLOCKED: ${err.message}\nnext: ${err.hint}`, { status: 'ENV_BLOCKED', reason: err.message, hint: err.hint }); process.exitCode = 4; }
+  if (err instanceof UsageError) {
+    if (o.json) print('', { status: 'USAGE_ERROR', reason: err.message });
+    else console.error(err.message + '\n\n' + USAGE);
+    process.exitCode = 64;
+  }
+  else if (err instanceof EnvBlockedError) { print(`ENV_BLOCKED: ${err.message}\nnext: ${err.hint}`, { status: 'ENV_BLOCKED', reason: err.message, hint: err.hint }); process.exitCode = 4; }
   else if (err instanceof TestDefinitionError) { print(`TEST_INVALID: ${err.message}`, { status: 'TEST_INVALID', reason: err.message }); process.exitCode = 3; }
   else throw err;
 } finally {
@@ -116,32 +122,30 @@ async function run() {
     }
     case 'reproduce': {
       const c = preparedCase;
-      const r = await reproduce(env.browser, c, { baseUrl: need('url'), runs: Number(o.runs) });
+      const r = await reproduce(env.browser, c, { baseUrl: need('url'), runs: o.runs });
       print(`${r.status} ${JSON.stringify(r.tally)} observed=${JSON.stringify(r.observed)}${r.reason ? ` reason=${r.reason} (step ${r.stepIndex})` : ''} ${r.durationMs}ms`, r);
       return r.status === 'REPRODUCED' ? 0 : 1;
     }
     case 'minimize': {
       const c = preparedCase;
       const baseUrl = need('url');
-      const red = await reproduce(env.browser, c, { baseUrl, runs: Number(o.runs) });
+      const red = await reproduce(env.browser, c, { baseUrl, runs: o.runs });
       if (red.status !== 'REPRODUCED') { print(`cannot minimize: ${red.status}`, red); return 1; }
-      const m = await minimize(env.browser, c, { baseUrl, signature: red.signature, strategy: o.strategy, maxTrials: Number(o['max-trials']) });
+      const m = await minimize(env.browser, c, { baseUrl, signature: red.signature, strategy: o.strategy, maxTrials: o['max-trials'] });
       if (o.out) await writeFile(resolve(o.out), JSON.stringify({ ...m.testCase, minimizedFrom: o.case }, null, 2));
       print(`${m.status} confirmed=${m.confirmed} ${m.originalSteps} -> ${m.minimizedSteps} steps, ${m.stats.trials} trials, ${m.stats.durationMs}ms, model calls 0`, m);
       return m.confirmed ? 0 : 1;
     }
     case 'lock': {
       const repo = resolve(o.repo);
-      const config = preparedConfig;
       const c = preparedCase;
-      const serve = await serveFor(repo, config);
-      if (!serve) need('url');
-      const r = await lockCase(env.browser, env, repo, { ...c, ...(serve ? { serve } : {}) }, { baseUrl: o.url, runs: Number(o.runs), ...(o.id ? { id: o.id } : {}) });
+      const serve = trustedServe;
+      const r = await lockCase(env.browser, env, repo, { ...c, ...(serve ? { serve } : {}) }, { baseUrl: o.url, runs: o.runs, ...(o.id ? { id: o.id } : {}) });
       print(r.caseId ? `LOCKED ${r.caseId} (${r.lock.binding}; RED ${JSON.stringify(r.red.tally)}, observed ${JSON.stringify(r.red.observed)})` : `not locked: ${r.status}${r.reason ? ` (${r.reason})` : ''}`, r);
       return r.caseId ? 0 : 1;
     }
     case 'verify': {
-      const r = await verifyCase(env.browser, env, resolve(o.repo), need('id'), { baseUrl: o.url, runs: Number(o.runs) });
+      const r = await verifyCase(env.browser, env, resolve(o.repo), need('id'), { baseUrl: o.url, runs: o.runs });
       const why = r.reviewReasons ? ` (${r.reviewReasons.join(', ')})` : '';
       print(`${r.verdict}${why}${r.check ? ` ${JSON.stringify(r.check.tally)} observed=${JSON.stringify(r.check.observed)}` : ''}${r.check?.reason ? `\nreason: ${r.check.reason}` : ''}${r.patch ? `\n${r.patch.stat}` : ''}`, r);
       return r.verdict === 'VERIFIED' ? 0 : 1;

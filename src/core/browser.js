@@ -1,11 +1,11 @@
 // Launches an already-installed Chromium-family browser. BugGPS never downloads a browser:
 // if no supported channel is installed the run is ENV_BLOCKED with a next step.
-import { chromium } from 'playwright-core';
 import { EnvBlockedError } from './errors.js';
 
 const DEFAULT_CHANNELS = ['msedge', 'chrome'];
 
 export async function launchBrowser({ channels = DEFAULT_CHANNELS, executablePath, headless = true } = {}) {
+  const { chromium } = await import('playwright-core');
   const attempts = [];
   if (executablePath) {
     try {
