@@ -17,9 +17,8 @@ import { contractOf, reproduce, Status } from './reproduce.js';
 import { runTrial } from './replay.js';
 import { snapshotTree, diffTrees, diffStat, describeTreeChanges } from './snapshot.js';
 import { DEFAULT_OBSERVE_MS, EVALUATOR_VERSION, hasPositiveCheck, validateCase } from './oracle.js';
-import { parseCommand, startDevServer } from './devserver.js';
+import { startDevServer } from './devserver.js';
 import { EnvBlockedError, TestDefinitionError } from './errors.js';
-import { httpUrl } from './step-input.js';
 import { saveCasePair, readCasePair, saveRun } from './evidence-store.js';
 import { validateCaseId } from './case-id.js';
 import { withBaseline } from './baseline.js';
@@ -27,8 +26,8 @@ import { canonicalJson, resolutionChanges } from './canonical.js';
 import { matchesRecordedState } from './recording-contract.js';
 export { canonicalJson } from './canonical.js';
 
-export const CASE_SCHEMA = 'buggps.case/v1';
-export const RUN_SCHEMA = 'buggps.run/v1';
+import { CASE_SCHEMA, RUN_SCHEMA, hashCase, hashLock, normalizeServe, evidenceIssues } from './contract.js';
+export { CASE_SCHEMA, RUN_SCHEMA, hashCase, hashLock, normalizeServe } from './contract.js';
 
 export const Verdict = Object.freeze({
   // The recorded contract holds in every run, on code BugGPS started from the candidate tree.
@@ -63,16 +62,6 @@ export const ReviewReason = Object.freeze({
   BASELINE_NOT_REPRODUCED: 'baseline-not-reproduced',
 });
 
-export function hashLock(lock) {
-  return createHash('sha256').update(canonicalJson(lock)).digest('hex');
-}
-
-export function hashCase(testCase) {
-  const { steps, minimizedSteps, expectation, also, observeMs, serve, match, browser, source, captureVersion, capturedChecks, expectedFrom } = testCase;
-  return createHash('sha256').update(canonicalJson({ schema: CASE_SCHEMA, steps, minimizedSteps, expectation, also, observeMs, serve, match: match ?? 'strict', browser, ...(source === 'recorded' ? { source, captureVersion, capturedChecks, expectedFrom } : {}) })).digest('hex');
-}
-
-
 function baselineTrialIssues(result) {
   const issues = [];
   let total = 0;
@@ -82,27 +71,6 @@ function baselineTrialIssues(result) {
     if (issues.length < 8) issues.push({ run: index + 1, outcome: trial.outcome, stepIndex: trial.stepIndex ?? null, reason: trial.reason ?? null });
   }
   return { stepIndex: result.stepIndex ?? null, trialIssues: issues, trialIssuesOmitted: total - issues.length };
-}
-
-/** Normalizes and checks a serve spec: { command: argv, url (loopback), readyTimeoutMs? }. */
-export function normalizeServe(serve) {
-  if (serve === undefined) return undefined;
-  if (!serve || typeof serve !== 'object' || Array.isArray(serve)) throw new TestDefinitionError('serve must be an object with command and url');
-  const { command: raw, readyTimeoutMs } = serve;
-  const argv = Array.isArray(raw) ? raw : [raw];
-  if (argv.some(arg => typeof arg !== 'string' || /[\0\r\n]/.test(arg))) {
-    throw new TestDefinitionError('serve.command needs a single line or an array of string arguments');
-  }
-  const command = parseCommand(raw);
-  if (!command[0]?.trim()) throw new TestDefinitionError('serve.command needs a non-empty executable');
-  const url = httpUrl(serve.url, 'serve.url');
-  if (!['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) || url.port === '0') {
-    throw new TestDefinitionError('serve.url must use localhost, 127.0.0.1 or [::1] and a nonzero port');
-  }
-  if (readyTimeoutMs !== undefined && (!Number.isSafeInteger(readyTimeoutMs) || readyTimeoutMs < 1 || readyTimeoutMs > 2_147_483_647)) {
-    throw new TestDefinitionError('serve.readyTimeoutMs must be an integer between 1 and 2147483647');
-  }
-  return { command, url: url.href, ...(readyTimeoutMs !== undefined ? { readyTimeoutMs } : {}) };
 }
 
 /**
@@ -225,24 +193,44 @@ export const loadCase = readCasePair;
  * Runs the locked case on the current code. Only this function may say VERIFIED.
  * `baseUrl` is used only for cases without `serve` (external binding).
  */
-export async function verifyCase(browser, env, repoDir, id, { baseUrl, runs = 3, signal } = {}) {
+export async function verifyCase(browser, env, repoDir, id, { baseUrl, runs = 3, signal, expectedLockSha256 } = {}) {
   const runId = `${new Date().toISOString().replace(/[:.]/g, '-')}-${shortId()}`;
   const { body, lock } = await loadCase(repoDir, id);
-  const serve = body.serve;
-  const url = serve ? serve.url : baseUrl;
-  const record = { schema: RUN_SCHEMA, runId, caseId: id, producer: 'dsh-bug-gps', evaluator: EVALUATOR_VERSION, lockSha256: hashLock(lock), baselineTree: lock.baselineTree, binding: serve ? { mode: 'managed', command: serve.command, url } : { mode: 'external', url }, observeMs: body.observeMs ?? DEFAULT_OBSERVE_MS, env: envFingerprint(env, url) };
+  const actualHash = hashCase(body);
+  const issues = evidenceIssues(body, lock, id, { expectedLockSha256 });
+  const record = { schema: RUN_SCHEMA, runId, caseId: id, producer: 'dsh-bug-gps', evaluator: EVALUATOR_VERSION, lockSha256: hashLock(lock) };
   let patch;
   const finish = async (verdict, extra = {}) => {
+    if (verdict !== Verdict.CASE_TAMPERED) {
+      // A runner or another process may have changed the evidence while the
+      // browser or the independent baseline was running.
+      const current = await loadCase(repoDir, id).catch(() => null);
+      if (!current || hashLock(current.lock) !== record.lockSha256 || canonicalJson(current.body) !== canonicalJson(body)) {
+        verdict = Verdict.CASE_TAMPERED;
+        extra = { evidenceIssues: ['evidence-changed-during-run'] };
+        delete record.patch;
+        patch = undefined;
+      }
+    }
     Object.assign(record, { verdict, ...extra, finishedAt: new Date().toISOString() });
     await saveRun(repoDir, record, patch);
     return record;
   };
-
-  const actualHash = hashCase(body);
-  if (actualHash !== lock.caseSha256) {
-    return finish(Verdict.CASE_TAMPERED, { expectedCaseSha256: lock.caseSha256, actualCaseSha256: actualHash });
+  if (issues.length) {
+    return finish(Verdict.CASE_TAMPERED, { evidenceIssues: issues, expectedCaseSha256: lock.caseSha256, actualCaseSha256: actualHash });
   }
-  record.caseSha256 = actualHash;
+  try { validateCase(body); }
+  catch (err) {
+    if (!(err instanceof TestDefinitionError)) throw err;
+    return finish(Verdict.TEST_INVALID, { check: { reason: err.message } });
+  }
+  const serve = body.serve;
+  const url = serve ? serve.url : baseUrl;
+  Object.assign(record, {
+    caseSha256: actualHash, baselineTree: lock.baselineTree,
+    binding: serve ? { mode: 'managed', command: serve.command, url } : { mode: 'external', url },
+    observeMs: body.observeMs ?? DEFAULT_OBSERVE_MS, env: envFingerprint(env, url),
+  });
   const treeNow = await snapshotTree(repoDir);
   if (treeNow === lock.baselineTree) return finish(Verdict.NO_CODE_CHANGE, { treeBefore: treeNow });
 

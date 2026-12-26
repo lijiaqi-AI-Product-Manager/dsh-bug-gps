@@ -13,7 +13,7 @@ import { launchBrowser } from '../src/core/browser.js';
 import { startRecording } from '../src/core/recorder.js';
 import { reproduce } from '../src/core/reproduce.js';
 import { minimize } from '../src/core/minimize.js';
-import { loadCase, lockCase, normalizeServe, verifyCase } from '../src/core/caselock.js';
+import { hashLock, loadCase, lockCase, normalizeServe, verifyCase } from '../src/core/caselock.js';
 import { inspectCase, inspectionText } from '../src/core/inspect.js';
 import { validateCase } from '../src/core/oracle.js';
 import { parseCaseText } from '../src/core/case-input.js';
@@ -49,6 +49,7 @@ let env;
 let preparedCase;
 let preparedConfig;
 let trustedServe;
+let expectedLockSha256;
 try {
   const { positionals, values } = parseCommandLine(process.argv.slice(2));
   o = values;
@@ -83,6 +84,7 @@ try {
       let prior;
       try { prior = await loadCase(resolve(o.repo), o.id); }
       catch { throw new TestDefinitionError('Cannot read the locked case. Check --id, --repo and the saved case and lock files.'); }
+      expectedLockSha256 = hashLock(prior.lock);
       if (!prior.body?.serve) need('url');
     }
     env = await launchBrowser({ executablePath: o['browser-path'], headless: !(cmd === 'record' || o.headed) });
@@ -170,7 +172,7 @@ async function run() {
       return r.caseId ? 0 : 1;
     }
     case 'verify': {
-      const r = await verifyCase(env.browser, env, resolve(o.repo), need('id'), { baseUrl: o.url, runs: o.runs });
+      const r = await verifyCase(env.browser, env, resolve(o.repo), need('id'), { baseUrl: o.url, runs: o.runs, expectedLockSha256 });
       const why = r.reviewReasons ? ` (${r.reviewReasons.join(', ')})` : '';
       print(`${r.verdict}${why}${r.check ? ` ${JSON.stringify(r.check.tally)} observed=${JSON.stringify(r.check.observed)}` : ''}${r.check?.reason ? `\nreason: ${r.check.reason}` : ''}${r.patch ? `\n${r.patch.stat}` : ''}`, r);
       return r.verdict === 'VERIFIED' ? 0 : 1;

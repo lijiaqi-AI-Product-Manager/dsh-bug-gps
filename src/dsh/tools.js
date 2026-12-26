@@ -298,7 +298,7 @@ export function createToolSpecs({ resolveCwd, guardActive, onProject = () => {},
         if (!(await reachable(args.url))) return json(envBlocked(`dev server not reachable at ${args.url}`, 'Start the dev server and retry.'));
       }
       return json(await withBrowser(exec.signal, { subprocess }, async (env) => {
-        const r = await verifyCase(env.browser, env, cwd, id, { baseUrl: args.url, signal: exec.signal });
+        const r = await verifyCase(env.browser, env, cwd, id, { baseUrl: args.url, signal: exec.signal, expectedLockSha256: hashLock(lockFile.lock) });
         return {
           status: r.verdict,
           case_id: id,

@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { normalizeServe } from './caselock.js';
+import { normalizeServe } from './contract.js';
 import { TestDefinitionError } from './errors.js';
 import { validateObserveMs } from './observation.js';
 
