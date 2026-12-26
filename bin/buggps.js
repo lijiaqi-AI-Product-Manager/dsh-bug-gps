@@ -2,7 +2,6 @@
 // BugGPS CLI: the same core functions the DSH tools call, plus `demo` (a ready-to-run seeded
 // project) and `doctor` (environment check).
 import { parseCommandLine, requireOption, UsageError } from '../src/cli/options.js';
-import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
@@ -13,8 +12,7 @@ import { startRecording } from '../src/core/recorder.js';
 import { reproduce } from '../src/core/reproduce.js';
 import { minimize } from '../src/core/minimize.js';
 import { hashLock, loadCase, lockCase, normalizeServe, verifyCase } from '../src/core/caselock.js';
-import { checkReplayInputs, childEnvironment } from '../src/core/secrets.js';
-import { originLabel, reachable, serverStatus } from '../src/core/probe.js';
+import { checkReplayInputs } from '../src/core/secrets.js';
 import { caseReport, reportText } from '../src/core/report.js';
 import { projectStatus, statusText } from '../src/core/status.js';
 import { inspectCase, inspectionText } from '../src/core/inspect.js';
@@ -22,7 +20,6 @@ import { validateCase } from '../src/core/oracle.js';
 import { parseCaseText } from '../src/core/case-input.js';
 import { EnvBlockedError, TestDefinitionError } from '../src/core/errors.js';
 import { CONFIG_FILE, readProjectConfig, applyProjectConfig } from '../src/core/config.js';
-import { killTree } from '../src/core/devserver.js';
 
 const packageInfo = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 const packageIdentity = { name: packageInfo.name, version: packageInfo.version };
@@ -30,7 +27,7 @@ const packageIdentity = { name: packageInfo.name, version: packageInfo.version }
 const USAGE = `buggps <command> [options]
 
   demo       [dir] [--run] [--lang en|zh-CN] [--runs 3]              seeded example project (git repo + ${CONFIG_FILE})
-  doctor     [--repo .] [--url <dev server>]                        check node, git, browser, pnpm, dsh, serve config
+  doctor     [--repo .] [--url <dev server>] [--standalone]         check browser and repo, optional DSH checks
   report     --id <caseId> [--repo .] [--limit 10] [--json]        historical evidence, no replay or git
              [--out report.html] [--lang en|zh-CN]                  offline HTML export
   status     [--repo .] [--id <caseId>] [--require-verified]        check saved evidence against the current tree
@@ -68,7 +65,12 @@ try {
     print(demoText(result, o.lang), result);
     process.exitCode = ['OK', 'VERIFIED'].includes(result.status) ? 0 : result.status === 'ENV_BLOCKED' ? 4 : 1;
   }
-  else if (cmd === 'doctor') process.exitCode = await doctor();
+  else if (cmd === 'doctor') {
+    const { doctor, doctorText } = await import('../src/cli/doctor.js');
+    const result = await doctor(o, packageIdentity, packageInfo.engines.dsh, serveFor);
+    print(doctorText(result), result);
+    process.exitCode = result.status === 'OK' ? 0 : 1;
+  }
   else if (cmd === 'report') {
     const result = await caseReport(resolve(o.repo), o.id, { limit: o.limit });
     let message = reportText(result);
@@ -211,70 +213,4 @@ async function run() {
       console.error(USAGE);
       return 64;
   }
-}
-
-async function doctor() {
-  const repo = resolve(o.repo);
-  const checks = [];
-  const add = (name, ok, detail) => checks.push({ name, ok, detail });
-  add('BugGPS', true, `${packageIdentity.name}@${packageIdentity.version}`);
-  add('node >= 20', Number(process.versions.node.split('.')[0]) >= 20, process.version);
-  const gitV = await probeTool('git', ['--version']);
-  const gitFound = gitV.ok && /^git version \d/.test(gitV.text);
-  add('git', gitFound, gitFound ? gitV.text : gitV.reason ?? 'unrecognized version output');
-  const repositoryProbe = gitFound ? await probeTool('git', ['rev-parse', '--is-inside-work-tree'], repo) : null;
-  const inRepo = repositoryProbe?.ok && repositoryProbe.text === 'true';
-  add(`project is a git repository (${repo})`, Boolean(inRepo), inRepo ? 'yes' : 'BugGPS snapshots the working tree with git');
-  try { const b = await launchBrowser({ executablePath: o['browser-path'] }); add('browser (system Edge/Chrome)', true, `${b.channel} ${b.version}`); await b.browser.close(); } catch (err) { add('browser (system Edge/Chrome)', false, err.message); }
-  const pnpm = await probeTool('pnpm', ['--version']);
-  const pnpmVersion = exactVersion(pnpm.text);
-  add('pnpm >= 10 (dsh plugin add needs it)', pnpm.ok && Boolean(pnpmVersion) && Number(pnpmVersion.split('.')[0]) >= 10, pnpmVersion ?? pnpm.reason ?? 'unrecognized version output');
-  const dsh = await probeTool('dsh', ['--version']);
-  const dshVersion = exactVersion(dsh.text);
-  const compatible = dsh.ok && packageInfo.engines.dsh.split(' || ').includes(dshVersion);
-  add(`dsh (required: ${packageInfo.engines.dsh})`, compatible, dshVersion ? `${dshVersion}${compatible ? '' : `; use DSH ${packageInfo.engines.dsh}`}` : dsh.reason ?? 'unrecognized version output');
-  let serve;
-  try { serve = await serveFor(repo); add(`serve command (${CONFIG_FILE})`, Boolean(serve), serve ? 'configured for ' + originLabel(serve.url) : 'none: verify can say at most PASSED_UNBOUND'); } catch (err) { add(`serve command (${CONFIG_FILE})`, false, err.message); }
-  if (serve) {
-    const busy = (await serverStatus(serve.url, 1000)) !== null;
-    add('serve port is free', !busy, (busy ? 'something already answers at ' : '') + originLabel(serve.url));
-  }
-  if (o.url) add('dev server for recording', await reachable(o.url, 3000), originLabel(o.url));
-  print(checks.map((c) => `${c.ok ? 'ok  ' : 'FAIL'}  ${c.name}: ${c.detail}`).join('\n'), { status: checks.every((c) => c.ok) ? 'OK' : 'PROBLEMS', package: packageIdentity, checks });
-  return checks.every((c) => c.ok) ? 0 : 1;
-}
-
-function exactVersion(text) {
-  return /^v?((?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?)(?:\+[0-9A-Za-z.-]+)?$/.exec(text ?? '')?.[1] ?? null;
-}
-
-function probeTool(bin, args, cwd) {
-  return new Promise((resolve) => {
-    // Only the fixed doctor commands reach this function. Windows resolves their .cmd shims.
-    const child = spawn(bin, args, { cwd, env: childEnvironment(process.env), windowsHide: true, shell: process.platform === 'win32', detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'] });
-    let stdout = ''; let stderr = ''; let bytes = 0; let done = false; let stopping = false; let timer;
-    const finish = (result) => { if (done) return; done = true; clearTimeout(timer); resolve(result); };
-    const stop = async (reason) => {
-      if (done || stopping) return;
-      stopping = true;
-      try { await killTree(child); } catch { reason += '; cleanup failed'; }
-      if (child.exitCode === null && child.signalCode === null) reason += '; process exit was not confirmed';
-      finish({ ok: false, reason });
-    };
-    const collect = (chunk, target) => {
-      if (done || stopping) return;
-      bytes += chunk.length;
-      if (bytes > 64 * 1024) { void stop('version output exceeded 64 KiB'); return; }
-      if (target === 'stdout') stdout += chunk.toString(); else stderr += chunk.toString();
-    };
-    child.stdout.on('data', (chunk) => collect(chunk, 'stdout'));
-    child.stderr.on('data', (chunk) => collect(chunk, 'stderr'));
-    child.once('error', () => finish({ ok: false, reason: 'command unavailable; check PATH and the project directory' }));
-    child.once('close', (code) => {
-      if (done || stopping) return;
-      const text = (stdout || stderr).trim().split(/\r?\n/)[0].replace(/\u001b\[[0-9;]*m/g, '').slice(0, 240);
-      finish(code === 0 && text ? { ok: true, text } : { ok: false, reason: code === 0 ? 'no version output' : `command exited with code ${code}` });
-    });
-    timer = setTimeout(() => void stop('timed out after 10000 ms'), 10000);
-  });
 }

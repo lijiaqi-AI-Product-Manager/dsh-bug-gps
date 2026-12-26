@@ -17,6 +17,7 @@ const options = {
   serve: { type: 'string' }, 'serve-url': { type: 'string' },
   json: { type: 'boolean', default: false }, 'browser-path': { type: 'string' }, headed: { type: 'boolean', default: false },
   run: { type: 'boolean' }, limit: { type: 'string' }, lang: { type: 'string' },
+  standalone: { type: 'boolean' },
   'require-verified': { type: 'boolean', default: false },
   help: { type: 'boolean', short: 'h', default: false },
   version: { type: 'boolean', short: 'v', default: false },
@@ -42,6 +43,7 @@ export function parseCommandLine(args) {
   if (['inspect', 'lock', 'reproduce', 'minimize'].includes(cmd)) requireOption(values, 'case');
   if (['verify', 'report'].includes(cmd)) requireOption(values, 'id');
   if (values.limit !== undefined && cmd !== 'report') throw new UsageError('--limit is for report only.');
+  if (values.standalone && cmd !== 'doctor') throw new UsageError('--standalone is for doctor only.');
   if (values.run && cmd !== 'demo') throw new UsageError('--run is for demo only.');
   if (values.lang !== undefined && cmd !== 'report' && !values.run) throw new UsageError('--lang is for report or demo --run.');
   if (cmd === 'report' || values.run) {
