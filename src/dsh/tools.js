@@ -71,6 +71,7 @@ const REVIEW_TEXT = {
   'disabled-control': 'a recorded action was blocked or did not become enabled within its replay wait; the checks may pass only because the trigger was blocked',
   'negative-only': 'the case only checks absence (no errors, a hidden target or zero matches); removing the feature could pass too. A positive outcome check is needed',
   'locator-drift': 'a locator candidate changed, or the original resolution provenance is unavailable; review the affected actions and checks before recording a new case',
+  'outside-service-origin': 'the top-level page left the managed app or its origin could not be confirmed. Check redirects and absolute links before verifying again',
   'evaluator-changed': 'the locked failure comes from a different evaluator. Re-establish RED on the original code with the current evaluator and save a new case; keep the old definition and records intact',
   'baseline-not-reproduced': 'a fresh baseline did not reproduce the locked failure; inspect the startup root, dependencies and development environment',
 };

@@ -2,7 +2,8 @@
 // steps executed in order, then the expectation is evaluated. No model calls happen here.
 import { resolveTarget, targetFailureReason } from './locator.js';
 import { evaluate } from './oracle.js';
-import { resolveValue } from './secrets.js';
+import { resolveValue, isSecretRef } from './secrets.js';
+import { trackNavigation } from './navigation.js';
 import { TestDefinitionError } from './errors.js';
 import { browserOptions, validateViewport } from './browser-options.js';
 import { canonicalJson } from './canonical.js';
@@ -49,9 +50,10 @@ export async function runTrial(browser, { baseUrl, steps, expectation, also = []
     const encoded = canonicalJson(value);
     resolutionProfile[key] = [...new Set([...(resolutionProfile[key] ?? []), encoded])].sort();
   };
+  let navigation;
   let observation;
   const stepMs = [];
-  const done = (r) => ({ ...r, resolutionProfile, ...(disabledSteps.length ? { disabledSteps } : {}), ...(looseSteps.length ? { looseSteps } : {}), ...(looseChecks.size ? { looseChecks: [...looseChecks].sort() } : {}), ...(observation ? { observation } : {}), stepMs, durationMs: Math.ceil(performance.now() - started), observations: obs });
+  const done = (r) => ({ ...r, ...(navigation ? { navigation: navigation.summary() } : {}), resolutionProfile, ...(disabledSteps.length ? { disabledSteps } : {}), ...(looseSteps.length ? { looseSteps } : {}), ...(looseChecks.size ? { looseChecks: [...looseChecks].sort() } : {}), ...(observation ? { observation } : {}), stepMs, durationMs: Math.ceil(performance.now() - started), observations: obs });
   const checked = (key, value) => { resolved(key, value); if (value?.loose) looseChecks.add(key); };
   const checks = [expectation, ...also];
   const history = checks.map((check) => check?.kind === 'visible' ? { seen: false } : null);
@@ -113,6 +115,7 @@ export async function runTrial(browser, { baseUrl, steps, expectation, also = []
       return done({ outcome: 'env-error', reason: `newPage failed: ${firstLine(err)}` });
     }
     if (budget.stopped()) return interrupted();
+    navigation = trackNavigation(page, baseUrl);
     page.on('pageerror', (e) => obs.pageErrors.push(e?.name ? `${e.name}: ${e.message}` : String(e)));
     page.on('console', (m) => { if (m.type() === 'error') obs.consoleErrors.push(m.text()); });
     page.on('response', (r) => { if (r.status() >= 400) obs.failedRequests.push(`${r.status()} ${r.request().method()} ${requestUrl(r.url())}`); });
@@ -123,7 +126,7 @@ export async function runTrial(browser, { baseUrl, steps, expectation, also = []
       if (signal?.aborted) return done({ outcome: 'aborted', stepIndex: i });
       const step = steps[i];
       const t0 = performance.now();
-      const r = await runStep(page, step, { baseUrl, stepTimeoutMs, navTimeoutMs, signal });
+      const r = await runStep(page, step, { baseUrl, stepTimeoutMs, navTimeoutMs, signal, navigation });
       resolved(`step:${i}`, r.resolvedBy);
       stepMs.push(Math.ceil(performance.now() - t0));
       if (signal?.aborted) return done({ outcome: 'aborted', stepIndex: i });
@@ -229,7 +232,7 @@ async function evaluateAll(page, checks, observations, { settleMs, targetWaitMs,
   return failure ? { ...failure, signature: { ...failure.signature, check: failure.check, checks: results } } : null;
 }
 
-async function runStep(page, step, { baseUrl, stepTimeoutMs, navTimeoutMs, signal }) {
+async function runStep(page, step, { baseUrl, stepTimeoutMs, navTimeoutMs, signal, navigation }) {
   if (step.wasEnabled !== undefined && typeof step.wasEnabled !== 'boolean') throw new TestDefinitionError('wasEnabled must be a boolean');
   if (step.action === 'paste') validatePasteStep(step);
   if (step.action === 'goto') {
@@ -255,6 +258,9 @@ async function runStep(page, step, { baseUrl, stepTimeoutMs, navTimeoutMs, signa
     await page.evaluate(async () => { if (document.fullscreenElement) await document.exitFullscreen(); });
     return { ok: true };
   }
+  const secret = isSecretRef(step.value);
+  const unbound = () => ({ ok: false, env: true, reason: 'Referenced input requires a document on the replay origin.' });
+  if (secret && !navigation.current()) return unbound();
   const value = resolveValue(step.value);
   if (!value.ok) return { ok: false, env: true, reason: value.reason };
   const t = await resolveTarget(page, step.target, { timeoutMs: stepTimeoutMs, signal, preferRecordedOrder: true });
@@ -271,6 +277,8 @@ async function runStep(page, step, { baseUrl, stepTimeoutMs, navTimeoutMs, signa
     if (signal?.aborted) return { ok: false, reason: 'aborted' };
     if (disabled) return { ok: true, disabled: true, loose, resolvedBy: t.used };
   }
+  // Locator readiness waits can span another page navigation.
+  if (secret && !navigation.current()) return unbound();
   if (step.action === 'paste') {
     const state = await replaceEditorByPaste(t.locator, String(value.value), { ...opts, signal, clipboard: step.clipboard });
     return { ok: true, ...state, loose, resolvedBy: t.used };

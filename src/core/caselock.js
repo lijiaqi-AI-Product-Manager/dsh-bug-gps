@@ -56,6 +56,8 @@ export const ReviewReason = Object.freeze({
   NEGATIVE_ONLY: 'negative-only',
   // An action or assertion used a locator candidate that was absent at lock time.
   LOCATOR_DRIFT: 'locator-drift',
+  // The top-level document was no longer attributable to the managed app.
+  OUTSIDE_SERVICE_ORIGIN: 'outside-service-origin',
   // A previous evaluator cannot supply the current evaluator's RED evidence.
   EVALUATOR_CHANGED: 'evaluator-changed',
   // A fresh baseline did not reproduce the locked failure with the current runtime inputs.
@@ -136,6 +138,7 @@ export async function prepareLock(browser, env, repoDir, testCase, { baseUrl, ru
   const contract = { ...testCase, observeMs };
   const red = await reproduce(browser, contract, { baseUrl, runs, signal });
   if (red.status !== Status.REPRODUCED) return { status: red.status, reason: red.reason, red };
+  if (serve && !red.navigation.sameOrigin) return { status: Status.TEST_INVALID, reason: 'The full case must stay on the managed service origin. Review navigation and redirects.', red };
   if (!matchesRecordedState(contract, red)) return { status: Status.TEST_INVALID, reason: 'Replay did not reach the captured original state. Start a new recording and confirm the original result.', red };
   let minimizedSteps;
   let redMinimized;
@@ -163,7 +166,7 @@ export async function prepareLock(browser, env, repoDir, testCase, { baseUrl, ru
     caseSha256: hashCase(body),
     baselineTree,
     binding: serve ? 'managed' : 'external',
-    red: { evaluator: EVALUATOR_VERSION, runs: red.runs, tally: red.tally, signature: red.signature, signatureKey: red.signatureKey, observed: red.observed, late: red.late, looseSteps: red.looseSteps, looseChecks: red.looseChecks, resolutionProfile: red.resolutionProfile, visibilityHistory: red.visibilityHistory, observation: red.observation },
+    red: { evaluator: EVALUATOR_VERSION, navigation: red.navigation, runs: red.runs, tally: red.tally, signature: red.signature, signatureKey: red.signatureKey, observed: red.observed, late: red.late, looseSteps: red.looseSteps, looseChecks: red.looseChecks, resolutionProfile: red.resolutionProfile, visibilityHistory: red.visibilityHistory, observation: red.observation },
     ...(redMinimized ? { redMinimized: { status: redMinimized.status, tally: redMinimized.tally, kept: Boolean(minimizedSteps) } } : {}),
     env: envFingerprint(env, baseUrl),
     lockedAt: new Date().toISOString(),
@@ -257,7 +260,7 @@ export async function verifyCase(browser, env, repoDir, id, { baseUrl, runs = 3,
     // trigger (its symptom matched a state reachable without the bug).
     record.minimizedCheck = { status: short.status, tally: short.tally, observed: short.observed, agreesWithRecording: short.status === result.status && short.signatureKey === result.signatureKey };
   }
-  record.check = { status: result.status, tally: result.tally, observed: result.observed, reason: result.reason, durationMs: result.durationMs, observation: result.observation, resolutionProfile: result.resolutionProfile, visibilityHistory: result.visibilityHistory };
+  record.check = { status: result.status, navigation: result.navigation, tally: result.tally, observed: result.observed, reason: result.reason, durationMs: result.durationMs, observation: result.observation, resolutionProfile: result.resolutionProfile, visibilityHistory: result.visibilityHistory };
   if (bound.treeAfter !== bound.treeBefore || bound.treeBefore !== treeNow) return finish(Verdict.STALE, { treeChanges: await describeTreeChanges(repoDir, treeNow, bound.treeAfter) });
 
   const sameFailure = result.trials.every((t) => t.outcome === 'fail') && result.signatureKey === lock.red.signatureKey;
@@ -279,6 +282,9 @@ export async function verifyCase(browser, env, repoDir, id, { baseUrl, runs = 3,
       if (!hasPositiveCheck(body)) reasons.push(ReviewReason.NEGATIVE_ONLY);
       if (newLoose.length || newLooseChecks.length || changedResolutions.length) reasons.push(ReviewReason.LOCATOR_DRIFT);
       if (evaluatorChanged) reasons.push(ReviewReason.EVALUATOR_CHANGED);
+      if (serve && (!result.navigation.sameOrigin || (!evaluatorChanged && !lock.red.navigation?.sameOrigin))) {
+        reasons.push(ReviewReason.OUTSIDE_SERVICE_ORIGIN);
+      }
       if (serve && reasons.length === 0) {
         try {
           const control = await withBaseline(repoDir, lock.baselineTree, serve, async (baselineDir, baselineServe) => {
@@ -287,8 +293,8 @@ export async function verifyCase(browser, env, repoDir, id, { baseUrl, runs = 3,
           }, { signal });
           const red = control.result;
           const changed = resolutionChanges(lock.red.resolutionProfile, red.resolutionProfile);
-          const matchesLockedFailure = red.status === Status.REPRODUCED && red.signatureKey === lock.red.signatureKey && changed.length === 0;
-          record.baselineControl = { status: red.status, tally: red.tally, observed: red.observed, signatureKey: red.signatureKey, matchesLockedFailure,
+          const matchesLockedFailure = red.status === Status.REPRODUCED && red.navigation?.sameOrigin && red.signatureKey === lock.red.signatureKey && changed.length === 0;
+          record.baselineControl = { status: red.status, navigation: red.navigation, tally: red.tally, observed: red.observed, signatureKey: red.signatureKey, matchesLockedFailure,
             ...baselineTrialIssues(red), resolutionChanges: changed, resolutionProfile: red.resolutionProfile, visibilityHistory: red.visibilityHistory,
             runtimeInputs: control.runtimeInputs, reason: red.reason, treeChanges: red.treeChanges, durationMs: red.durationMs };
           if (signal?.aborted || red.status === Status.ABORTED) return finish(Verdict.ABORTED);
