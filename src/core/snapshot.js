@@ -1,5 +1,6 @@
 // Content-addresses the working tree (tracked, modified and untracked-but-not-ignored files)
 // as a git tree SHA, using a throwaway index so the user's index and worktree stay untouched.
+import { childEnvironment } from './secrets.js';
 import { execFile } from 'node:child_process';
 import { copyFile, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -12,7 +13,7 @@ const nulList = (files) => Buffer.from(files.join('\0') + '\0');
 
 export function git(cwd, args, { env, input, maxBuffer = 64 * 1024 * 1024, timeout = 0 } = {}) {
   return new Promise((ok, fail) => {
-    const child = execFile('git', args, { cwd, env: { ...process.env, ...env }, maxBuffer, timeout, windowsHide: true }, (err, stdout, stderr) => {
+    const child = execFile('git', args, { cwd, env: childEnvironment(process.env, env), maxBuffer, timeout, windowsHide: true }, (err, stdout, stderr) => {
       if (err) { err.stderr = stderr; fail(err); } else ok(stdout);
     });
     child.stdin.on('error', fail);

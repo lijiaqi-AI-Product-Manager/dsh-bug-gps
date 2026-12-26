@@ -20,6 +20,7 @@ import { DEFAULT_OBSERVE_MS, EVALUATOR_VERSION, hasPositiveCheck, validateCase }
 import { startDevServer } from './devserver.js';
 import { EnvBlockedError, TestDefinitionError } from './errors.js';
 import { saveCasePair, readCasePair, saveRun } from './evidence-store.js';
+import { checkReplayInputs } from './secrets.js';
 import { validateCaseId } from './case-id.js';
 import { withBaseline } from './baseline.js';
 import { canonicalJson, resolutionChanges } from './canonical.js';
@@ -115,6 +116,11 @@ export async function lockCase(browser, env, repoDir, testCase, { baseUrl, runs 
   validateCaseId(id);
   validateCase(testCase);
   const serve = normalizeServe(testCase.serve);
+  try { checkReplayInputs(testCase); }
+  catch (error) {
+    if (error instanceof EnvBlockedError) return { status: Status.ENV_BLOCKED, reason: error.message, hint: error.hint };
+    throw error;
+  }
   const prepare = url => prepareLock(browser, env, repoDir, testCase, { baseUrl: url, runs, id, signal });
   if (!serve) return commitLock(repoDir, await prepare(baseUrl), { signal });
   try {
@@ -237,6 +243,11 @@ export async function verifyCase(browser, env, repoDir, id, { baseUrl, runs = 3,
   const treeNow = await snapshotTree(repoDir);
   if (treeNow === lock.baselineTree) return finish(Verdict.NO_CODE_CHANGE, { treeBefore: treeNow });
 
+  try { checkReplayInputs(body); }
+  catch (error) {
+    if (error instanceof EnvBlockedError) return finish(Verdict.ENV_BLOCKED, { check: { reason: error.message, hint: error.hint } });
+    throw error;
+  }
   const replay = async (u) => {
     const result = await reproduce(browser, body, { baseUrl: u, runs, signal });
     let short;

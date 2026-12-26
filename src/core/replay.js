@@ -297,7 +297,7 @@ async function runStep(page, step, { baseUrl, stepTimeoutMs, navTimeoutMs, signa
     }
   } catch (err) {
     if (err instanceof TestDefinitionError) throw err;
-    return { ok: false, reason: firstLine(err) };
+    return { ok: false, reason: secret ? 'Referenced input could not be applied to the target.' : firstLine(err) };
   }
   return { ok: true, loose, resolvedBy: t.used };
 }

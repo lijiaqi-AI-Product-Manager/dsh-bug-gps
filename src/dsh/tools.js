@@ -6,6 +6,10 @@ import { randomUUID } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { evidenceDirectory, writeNewFile } from '../core/evidence-store.js';
 import { isAbsolute, join, relative, resolve } from 'node:path';
+import { checkReplayInputs } from '../core/secrets.js';
+import { originLabel, reachable } from '../core/probe.js';
+import { httpUrl } from '../core/step-input.js';
+import { validateCaseId } from '../core/case-id.js';
 import { launchBrowser } from '../core/browser.js';
 import { startRecording } from '../core/recorder.js';
 import { reproduce, Status } from '../core/reproduce.js';
@@ -85,10 +89,6 @@ const LOCK_NEXT = {
   [Verdict.STALE]: 'Files changed while locking. Lock again once nothing is editing the project.',
 };
 
-async function reachable(url) {
-  try { const r = await fetch(url, { signal: AbortSignal.timeout(5000) }); return r.status < 500; } catch { return false; }
-}
-
 function envBlocked(message, hint) {
   return { status: 'ENV_BLOCKED', message, ...(hint ? { hint } : {}), next: NEXT[Verdict.ENV_BLOCKED] };
 }
@@ -147,7 +147,9 @@ export function createToolSpecs({ resolveCwd, guardActive, onProject = () => {},
     output: OUTPUT,
     async execute(args, exec) {
       const cwd = await projectOf(exec);
-      if (!(await reachable(args.url))) return json(envBlocked(`dev server not reachable at ${args.url}`, 'Start the dev server (e.g. npm run dev) and pass its URL.'));
+      httpUrl(args.url, 'url');
+      httpUrl(args.start_path ?? '/', 'start_path', args.url);
+      if (!(await reachable(args.url))) return json(envBlocked(`dev server not reachable at ${originLabel(args.url)}`, 'Start the dev server (e.g. npm run dev) and pass its URL.'));
       return json(await withBrowser(exec.signal, { headless: testHooks.headedRecording === false, subprocess }, async (env) => {
         const rec = await startRecording(env.browser, { baseUrl: args.url, startPath: args.start_path ?? '/', toolbar: true });
         testHooks.onRecordingPage?.(rec.page);
@@ -198,6 +200,8 @@ export function createToolSpecs({ resolveCwd, guardActive, onProject = () => {},
     output: OUTPUT,
     async execute(args, exec) {
       const cwd = await projectOf(exec);
+      if (typeof args.draft !== 'string' || !args.draft.trim()) throw new TestDefinitionError('A draft path is required.');
+      if (args.case_id !== undefined) validateCaseId(args.case_id);
       const draftPath = isAbsolute(args.draft) ? args.draft : resolve(cwd, args.draft);
       let draft;
       try { draft = parseCaseText(await readFile(draftPath, 'utf8')); }
@@ -207,17 +211,19 @@ export function createToolSpecs({ resolveCwd, guardActive, onProject = () => {},
       let config;
       try {
         config = await readConfig(cwd);
-        serve = normalizeServe(args.serve ? { command: args.serve, url: args.serve_url } : config.serve);
+        if ((args.serve !== undefined) !== (args.serve_url !== undefined)) throw new TestDefinitionError('Provide both serve and serve_url.');
+        serve = normalizeServe(args.serve !== undefined ? { command: args.serve, url: args.serve_url } : config.serve);
       } catch (err) { return json({ status: 'TEST_INVALID', message: err.message, next: 'Fix the serve command / URL with the user.' }); }
       if (!serve && !args.url) return json({ status: 'TEST_INVALID', message: 'need either a serve command (recommended) or the url of a running dev server', next: `Ask the user for the dev command and a free port, then pass serve and serve_url (or add "serve" to ${CONFIG_FILE}).` });
-      const observeMs = args.observe_ms !== undefined ? Math.round(args.observe_ms) : config.observeMs;
+      const observeMs = args.observe_ms !== undefined ? args.observe_ms : config.observeMs;
       const testCase = { ...applyProjectConfig(draft, config, { observeMs }), ...(serve ? { serve } : {}) };
       try { validateCase(testCase); }
       catch (err) {
         if (!(err instanceof TestDefinitionError)) throw err;
         return json({ status: 'TEST_INVALID', message: err.message, next: LOCK_NEXT[Status.TEST_INVALID] });
       }
-      if (!serve && !(await reachable(args.url))) return json(envBlocked(`dev server not reachable at ${args.url}`, 'Start the dev server and retry.'));
+      checkReplayInputs(testCase);
+      if (!serve && !(await reachable(args.url))) return json(envBlocked(`dev server not reachable at ${originLabel(args.url)}`, 'Start the dev server and retry.'));
       const id = args.case_id ?? draftPath.split(/[\\/]/).pop().replace(/\.json$/, '');
       return json(await withBrowser(exec.signal, { subprocess }, async (env) => {
         const work = async (url) => {
@@ -253,7 +259,7 @@ export function createToolSpecs({ resolveCwd, guardActive, onProject = () => {},
         return {
           status: 'LOCKED',
           case_id: id,
-          binding: serve ? `managed: BugGPS runs \`${serve.command.join(' ')}\` at ${serve.url}` : `external: ${args.url} (verify can say at most PASSED_UNBOUND)`,
+          binding: serve ? 'managed: configured for ' + originLabel(serve.url) : `external: ${originLabel(args.url)} (verify can say at most PASSED_UNBOUND)`,
           expectation: expectationLabel(draft.expectation),
           ...(draft.also?.length ? { also: draft.also.map(expectationLabel) } : {}),
           observe_ms: testCase.observeMs ?? DEFAULT_OBSERVE_MS,
@@ -296,14 +302,14 @@ export function createToolSpecs({ resolveCwd, guardActive, onProject = () => {},
       const managed = Boolean(lockFile.body.serve);
       if (!managed) {
         if (!args.url) return json({ status: 'TEST_INVALID', message: 'this case was locked without a serve command; pass url (the result can be at most PASSED_UNBOUND)', next: NEXT[Verdict.PASSED_UNBOUND] });
-        if (!(await reachable(args.url))) return json(envBlocked(`dev server not reachable at ${args.url}`, 'Start the dev server and retry.'));
+        if (!(await reachable(args.url))) return json(envBlocked(`dev server not reachable at ${originLabel(args.url)}`, 'Start the dev server and retry.'));
       }
       return json(await withBrowser(exec.signal, { subprocess }, async (env) => {
         const r = await verifyCase(env.browser, env, cwd, id, { baseUrl: args.url, signal: exec.signal, expectedLockSha256: hashLock(lockFile.lock) });
         return {
           status: r.verdict,
           case_id: id,
-          binding: managed ? `managed (${lockFile.body.serve.url})` : `external (${args.url}): not tied to the patch`,
+          binding: managed ? `managed (${originLabel(lockFile.body.serve.url)})` : `external (${originLabel(args.url)}): not tied to the patch`,
           expectation: expectationLabel(lockFile.body.expectation),
           ...(lockFile.body.also?.length ? { also: lockFile.body.also.map(expectationLabel) } : {}),
           observed_for_ms: r.observeMs,
@@ -394,6 +400,7 @@ export function createToolSpecs({ resolveCwd, guardActive, onProject = () => {},
         return await spec.execute(args, exec);
       } catch (error) {
         if (exec?.signal?.aborted) return { status: 'ABORTED', message: 'cancelled', next: NEXT[Verdict.ABORTED] };
+        if (error instanceof TestDefinitionError) return { status: 'TEST_INVALID', message: error.message, next: 'Review the supplied parameters and try again.' };
         if (error instanceof EnvBlockedError) return envBlocked(error.message, error.hint);
         throw error;
       }
@@ -402,5 +409,5 @@ export function createToolSpecs({ resolveCwd, guardActive, onProject = () => {},
 }
 
 function parseServeLabel(serve) {
-  try { const s = normalizeServe(serve); return `${s.command.join(' ')} -> ${s.url}`; } catch (err) { return `invalid: ${err.message}`; }
+  try { return 'configured for ' + originLabel(normalizeServe(serve).url); } catch (err) { return `invalid: ${err.message}`; }
 }

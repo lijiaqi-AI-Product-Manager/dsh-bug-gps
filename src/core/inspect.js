@@ -2,19 +2,9 @@
 // process execution, browser, filesystem or network operations belong here.
 import { applyProjectConfig } from './config.js';
 import { validateCase, hasPositiveCheck, DEFAULT_OBSERVE_MS } from './oracle.js';
-import { isSecretRef, secretEnvVar } from './secrets.js';
+import { referencedInputs } from './secrets.js';
 import { candidatesOf } from './locator.js';
 import { TestDefinitionError } from './errors.js';
-
-const requiresValue = new Set(['fill', 'paste', 'select']);
-export function referencedInputs(definition, env = process.env) {
-  const names = new Set();
-  for (const step of [...definition.steps, ...(definition.minimizedSteps ?? [])]) {
-    if (requiresValue.has(step.action) && isSecretRef(step.value)) names.add(secretEnvVar(step.value.secret));
-  }
-  const required = [...names].sort();
-  return { required, missing: required.filter(name => !Object.hasOwn(env, name) || env[name] === undefined) };
-}
 
 export function inspectCase(input, config = {}, { env = process.env, serve = config.serve } = {}) {
   const definition = applyProjectConfig(input, config);

@@ -14,6 +14,8 @@ import { startRecording } from '../src/core/recorder.js';
 import { reproduce } from '../src/core/reproduce.js';
 import { minimize } from '../src/core/minimize.js';
 import { hashLock, loadCase, lockCase, normalizeServe, verifyCase } from '../src/core/caselock.js';
+import { checkReplayInputs, childEnvironment } from '../src/core/secrets.js';
+import { originLabel, reachable, serverStatus } from '../src/core/probe.js';
 import { inspectCase, inspectionText } from '../src/core/inspect.js';
 import { validateCase } from '../src/core/oracle.js';
 import { parseCaseText } from '../src/core/case-input.js';
@@ -75,6 +77,7 @@ try {
       preparedConfig = await readProjectConfig(resolve(o.repo));
       preparedCase = applyProjectConfig(input, preparedConfig);
       validateCase(preparedCase);
+      checkReplayInputs(preparedCase);
     }
     if (cmd === 'lock') {
       trustedServe = await serveFor(resolve(o.repo), preparedConfig);
@@ -193,7 +196,7 @@ async function demo(target) {
   await writeFile(join(dir, 'package.json'), JSON.stringify({ name: 'buggps-demo', private: true, type: 'module', scripts: { dev: 'node serve.js . 5173' } }, null, 2));
   await writeFile(join(dir, CONFIG_FILE), JSON.stringify({ serve: { command: ['node', 'serve.js', '.', '5180'], url: 'http://127.0.0.1:5180/' } }, null, 2));
   await writeFile(join(dir, '.gitignore'), '.buggps/\n');
-  const git = (...args) => execFileSync('git', args, { cwd: dir, stdio: 'pipe' });
+  const git = (...args) => execFileSync('git', args, { cwd: dir, env: childEnvironment(process.env), stdio: 'pipe' });
   git('init', '-q');
   git('add', '-A');
   // The demo commit is local scaffolding; fall back to a neutral identity if none is configured.
@@ -231,15 +234,12 @@ async function doctor() {
   const compatible = dsh.ok && dshVersion === packageInfo.engines.dsh;
   add(`dsh (required: ${packageInfo.engines.dsh})`, compatible, dshVersion ? `${dshVersion}${compatible ? '' : `; use DSH ${packageInfo.engines.dsh}`}` : dsh.reason ?? 'unrecognized version output');
   let serve;
-  try { serve = await serveFor(repo); add(`serve command (${CONFIG_FILE})`, Boolean(serve), serve ? `${serve.command.join(' ')} -> ${serve.url}` : 'none: verify can say at most PASSED_UNBOUND'); } catch (err) { add(`serve command (${CONFIG_FILE})`, false, err.message); }
+  try { serve = await serveFor(repo); add(`serve command (${CONFIG_FILE})`, Boolean(serve), serve ? 'configured for ' + originLabel(serve.url) : 'none: verify can say at most PASSED_UNBOUND'); } catch (err) { add(`serve command (${CONFIG_FILE})`, false, err.message); }
   if (serve) {
-    const busy = await fetch(serve.url, { signal: AbortSignal.timeout(1000) }).then(() => true, () => false);
-    add('serve port is free', !busy, busy ? `something already answers at ${serve.url}` : serve.url);
+    const busy = (await serverStatus(serve.url, 1000)) !== null;
+    add('serve port is free', !busy, (busy ? 'something already answers at ' : '') + originLabel(serve.url));
   }
-  if (o.url) {
-    const up = await fetch(o.url, { signal: AbortSignal.timeout(3000) }).then((r) => r.status < 500, () => false);
-    add('dev server for recording', up, o.url);
-  }
+  if (o.url) add('dev server for recording', await reachable(o.url, 3000), originLabel(o.url));
   print(checks.map((c) => `${c.ok ? 'ok  ' : 'FAIL'}  ${c.name}: ${c.detail}`).join('\n'), { status: checks.every((c) => c.ok) ? 'OK' : 'PROBLEMS', package: packageIdentity, checks });
   return checks.every((c) => c.ok) ? 0 : 1;
 }
@@ -251,7 +251,7 @@ function exactVersion(text) {
 function probeTool(bin, args, cwd) {
   return new Promise((resolve) => {
     // Only the fixed doctor commands reach this function. Windows resolves their .cmd shims.
-    const child = spawn(bin, args, { cwd, windowsHide: true, shell: process.platform === 'win32', detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(bin, args, { cwd, env: childEnvironment(process.env), windowsHide: true, shell: process.platform === 'win32', detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'] });
     let stdout = ''; let stderr = ''; let bytes = 0; let done = false; let stopping = false; let timer;
     const finish = (result) => { if (done) return; done = true; clearTimeout(timer); resolve(result); };
     const stop = async (reason) => {

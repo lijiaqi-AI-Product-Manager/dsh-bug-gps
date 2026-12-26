@@ -2,14 +2,17 @@
 // fallback confirms shutdown and reports a blocked environment if descendants remain.
 import { spawn, execFile } from 'node:child_process';
 import { EnvBlockedError } from './errors.js';
+import { originLabel, serverStatus } from './probe.js';
+import { childEnvironment } from './secrets.js';
 import { hostCommand } from './host-command.js';
 
 export async function startDevServer({ cwd, argv, url, readyTimeoutMs = 60_000, env, logLimit = 64 * 1024, signal, subprocess }) {
   signal?.throwIfAborted();
+  const label = originLabel(url);
   // Something already answering on the URL would make "ready" meaningless: replay would hit
   // that server, not ours, and the result would not belong to this code.
   if (await answers(url)) {
-    throw new EnvBlockedError(`something is already serving ${url}; BugGPS needs that port free to start its own server from this working tree`, 'Stop the other server or give BugGPS a different port in its serve command (e.g. vite --port 5199 --strictPort).');
+    throw new EnvBlockedError(`something is already serving ${label}; BugGPS needs that port free to start its own server from this working tree`, 'Stop the other server or give BugGPS a different port in its serve command (e.g. vite --port 5199 --strictPort).');
   }
   signal?.throwIfAborted();
   let log = '';
@@ -24,14 +27,14 @@ export async function startDevServer({ cwd, argv, url, readyTimeoutMs = 60_000, 
     // Only explicit application environment is forwarded; the provider scrubs credentials.
     const command = await hostCommand(argv, cwd, subprocess, env, signal);
     signal?.throwIfAborted();
-    const handle = subprocess.spawn({ argv: command, cwd, env: { BROWSER: 'none', ...env }, stdio: { stdin: 'ignore', stdout: { maxBytes: logLimit }, stderr: { maxBytes: logLimit } }, graceMs: 1000, signal });
+    const handle = subprocess.spawn({ argv: command, cwd, env: childEnvironment({ BROWSER: 'none' }, env), stdio: { stdin: 'ignore', stdout: { maxBytes: logLimit }, stderr: { maxBytes: logLimit } }, graceMs: 1000, signal });
     handle.done.then((outcome) => { exited = outcome; }, (err) => { exited = { error: err.message }; });
     terminate = () => handle.terminate();
     waitForExit = () => handle.waitForExit();
     readLog = () => [handle.collected.stdout, handle.collected.stderr].map((reader) => reader?.readFrom(0).text ?? '').join('\n').slice(-logLimit);
   } else {
     const { cmd, args, opts } = spawnSpec(argv);
-    const child = spawn(cmd, args, { cwd, env: { ...process.env, BROWSER: 'none', ...env }, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32', ...opts });
+    const child = spawn(cmd, args, { cwd, env: childEnvironment(process.env, { BROWSER: 'none' }, env), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32', ...opts });
     pid = child.pid;
     child.stdout.on('data', append);
     child.stderr.on('data', append);
@@ -54,7 +57,7 @@ export async function startDevServer({ cwd, argv, url, readyTimeoutMs = 60_000, 
     } finally { clearTimeout(timer); }
     const deadline = Date.now() + 5000;
     while (await answers(url, 500)) {
-      if (Date.now() >= deadline) throw new EnvBlockedError(`server still answers at ${url} after stop`, 'The local runner could not confirm cleanup. Use the DSH subprocess service for commands that leave background descendants.');
+      if (Date.now() >= deadline) throw new EnvBlockedError(`server still answers at ${label} after stop`, 'The local runner could not confirm cleanup. Use the DSH subprocess service for commands that leave background descendants.');
       await new Promise((r) => setTimeout(r, 100));
     }
   })();
@@ -69,7 +72,7 @@ export async function startDevServer({ cwd, argv, url, readyTimeoutMs = 60_000, 
       if (exited) throw new EnvBlockedError(`dev server exited early: ${JSON.stringify(exited)}\n${readLog().slice(-2000)}`, 'Check that dependencies are installed and the dev command works on its own.');
       await new Promise((r) => setTimeout(r, 100));
     }
-    throw new EnvBlockedError(`dev server did not answer at ${url} within ${readyTimeoutMs} ms\n${readLog().slice(-2000)}`, 'Increase readyTimeoutMs or check the port.');
+    throw new EnvBlockedError(`dev server did not answer at ${label} within ${readyTimeoutMs} ms\n${readLog().slice(-2000)}`, 'Increase readyTimeoutMs or check the port.');
   } catch (err) {
     await stop();
     throw err;
@@ -77,7 +80,7 @@ export async function startDevServer({ cwd, argv, url, readyTimeoutMs = 60_000, 
 }
 
 async function answers(url, timeoutMs = 1000) {
-  try { await fetch(url, { signal: AbortSignal.timeout(timeoutMs) }); return true; } catch { return false; }
+  return (await serverStatus(url, timeoutMs)) !== null;
 }
 
 // "node" runs this Node binary directly. On Windows, npm/npx/pnpm are .cmd shims that
