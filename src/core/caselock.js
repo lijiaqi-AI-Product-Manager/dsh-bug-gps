@@ -14,6 +14,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import os from 'node:os';
 import { contractOf, reproduce, Status } from './reproduce.js';
+import { traceTrials } from './trace.js';
 import { runTrial } from './replay.js';
 import { snapshotTree, diffTrees, diffStat, describeTreeChanges } from './snapshot.js';
 import { DEFAULT_OBSERVE_MS, EVALUATOR_VERSION, hasPositiveCheck, validateCase } from './oracle.js';
@@ -172,7 +173,7 @@ export async function prepareLock(browser, env, repoDir, testCase, { baseUrl, ru
     caseSha256: hashCase(body),
     baselineTree,
     binding: serve ? 'managed' : 'external',
-    red: { evaluator: EVALUATOR_VERSION, navigation: red.navigation, runs: red.runs, tally: red.tally, signature: red.signature, signatureKey: red.signatureKey, observed: red.observed, late: red.late, looseSteps: red.looseSteps, looseChecks: red.looseChecks, resolutionProfile: red.resolutionProfile, visibilityHistory: red.visibilityHistory, observation: red.observation },
+    red: { evaluator: EVALUATOR_VERSION, trace: traceTrials(red), durationMs: red.durationMs, navigation: red.navigation, runs: red.runs, tally: red.tally, signature: red.signature, signatureKey: red.signatureKey, observed: red.observed, late: red.late, looseSteps: red.looseSteps, looseChecks: red.looseChecks, resolutionProfile: red.resolutionProfile, visibilityHistory: red.visibilityHistory, observation: red.observation },
     ...(redMinimized ? { redMinimized: { status: redMinimized.status, tally: redMinimized.tally, kept: Boolean(minimizedSteps) } } : {}),
     env: envFingerprint(env, baseUrl),
     lockedAt: new Date().toISOString(),
@@ -271,7 +272,7 @@ export async function verifyCase(browser, env, repoDir, id, { baseUrl, runs = 3,
     // trigger (its symptom matched a state reachable without the bug).
     record.minimizedCheck = { status: short.status, tally: short.tally, observed: short.observed, agreesWithRecording: short.status === result.status && short.signatureKey === result.signatureKey };
   }
-  record.check = { status: result.status, navigation: result.navigation, tally: result.tally, observed: result.observed, reason: result.reason, durationMs: result.durationMs, observation: result.observation, resolutionProfile: result.resolutionProfile, visibilityHistory: result.visibilityHistory };
+  record.check = { status: result.status, trace: traceTrials(result), navigation: result.navigation, tally: result.tally, observed: result.observed, reason: result.reason, durationMs: result.durationMs, observation: result.observation, resolutionProfile: result.resolutionProfile, visibilityHistory: result.visibilityHistory };
   if (bound.treeAfter !== bound.treeBefore || bound.treeBefore !== treeNow) return finish(Verdict.STALE, { treeChanges: await describeTreeChanges(repoDir, treeNow, bound.treeAfter) });
 
   const sameFailure = result.trials.every((t) => t.outcome === 'fail') && result.signatureKey === lock.red.signatureKey;
@@ -305,7 +306,7 @@ export async function verifyCase(browser, env, repoDir, id, { baseUrl, runs = 3,
           const red = control.result;
           const changed = resolutionChanges(lock.red.resolutionProfile, red.resolutionProfile);
           const matchesLockedFailure = red.status === Status.REPRODUCED && red.navigation?.sameOrigin && red.signatureKey === lock.red.signatureKey && changed.length === 0;
-          record.baselineControl = { status: red.status, navigation: red.navigation, tally: red.tally, observed: red.observed, signatureKey: red.signatureKey, matchesLockedFailure,
+          record.baselineControl = { status: red.status, trace: traceTrials(red), navigation: red.navigation, tally: red.tally, observed: red.observed, signatureKey: red.signatureKey, matchesLockedFailure,
             ...baselineTrialIssues(red), resolutionChanges: changed, resolutionProfile: red.resolutionProfile, visibilityHistory: red.visibilityHistory,
             runtimeInputs: control.runtimeInputs, reason: red.reason, treeChanges: red.treeChanges, durationMs: red.durationMs };
           if (signal?.aborted || red.status === Status.ABORTED) return finish(Verdict.ABORTED);
