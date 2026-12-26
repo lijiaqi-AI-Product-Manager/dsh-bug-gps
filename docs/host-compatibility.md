@@ -11,6 +11,8 @@ BugGPS 当前仅声明 DSH `0.2.1-rc.5`。本仓库的 `overrides` 固定开发�
 | MCP client | 2.3.0 | [安全公告](https://github.com/advisories/GHSA-6prh-2h8m-c8cw) |
 | fflate | 0.8.3 | [安全公告](https://github.com/advisories/GHSA-px8p-9vwx-vf98) |
 
+2026-12-26 对宿主夹具的 `npm audit --omit=dev` 初检报告 2 个依赖有告警。仅更新锁文件中的 `cross-spawn`（7.0.6 → 7.1.2）与 `ws`（8.22.1 → 8.23.4），按锁重新安装，复查时告警数为 0。主仓库的单独审计同日也为 0。结果取决于当时的锁文件与公告库。
+
 此清单用于隔离的兼容检查，并提供完整锁文件。使用 `npm ci` 按锁安装，保留实际版本和锁文件指纹；更新依赖后需重新运行检查。它不改写桌面安装目录。
 
 在仓库根目录运行以下 PowerShell 命令：

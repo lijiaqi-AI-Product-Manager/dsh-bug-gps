@@ -87,6 +87,7 @@ const scenario = [
   { tool: 'buggps_verify', input: { case_id: 'coupon' } },
   { tool: 'edit', input: { file_path: appJs, old_string: '// SEEDED BUG 1: should call recompute(); the discount stays computed from the old subtotal.', new_string: 'recompute(); return; // fix' } },
   { tool: 'buggps_verify', input: { case_id: 'coupon' } },
+  { tool: 'buggps_status', input: {} },
   { text: 'BugGPS e2e scenario finished.' },
 ];
 const scenarioFile = join(WORK, 'scenario.json');
@@ -146,13 +147,21 @@ check('dsh exited 0 with no plugin load warnings', turn.code === 0 && !/skipping
 check('scripted provider received complete request records', reqs.length > 0 && malformed === 0, out.requestLog.status);
 check('tools offered to the model include the 4 BugGPS tools', ['buggps_record', 'buggps_lock', 'buggps_verify', 'buggps_status'].every((t) => first.tools.includes(t)));
 check('skill catalog lists buggps; body loads on demand', /buggps/.test(JSON.stringify(first.messages)) && /BugGPS workflow/.test(calls[0]?.result ?? ''));
-check('status: write protection active, serve configured, browser usable', /write_protection: active/.test(calls[1]?.result ?? '') && (calls[1]?.result ?? '').includes(`-> http://127.0.0.1:${APP_PORT}/`) && /browser: (msedge|chrome)/.test(calls[1]?.result ?? ''));
+const initial = calls[1]?.result ?? '';
+check('status: write protection active, local service origin only, browser usable',
+  statusOf(calls[1]) === 'OK' && /^write_protection: active$/m.test(initial)
+  && initial.split(/\r?\n/).includes(`serve: configured for http://127.0.0.1:${APP_PORT}`)
+  && !initial.includes('serve.js') && /^browser: (msedge|chrome)/m.test(initial) && /^dev_server: reachable$/m.test(initial));
 check('lock: LOCKED, managed binding, model_calls 0', statusOf(calls[2]) === 'LOCKED' && /binding: managed/.test(calls[2]?.result ?? '') && /"model_calls":0/.test(calls[2]?.result ?? ''), statusOf(calls[2]));
 check('verify before any change: NO_CODE_CHANGE', statusOf(calls[3]) === 'NO_CODE_CHANGE');
 check('agent write into .buggps/ denied by the guard', calls[4]?.isError === true && /write-protected/.test(calls[4]?.result ?? ''), (calls[4]?.result ?? '').slice(0, 120));
 check('edits by the agent applied', calls[6]?.isError === false && calls[8]?.isError === false);
 check('wrong fix: STILL_FAILING', statusOf(calls[7]) === 'STILL_FAILING');
 check('real fix: VERIFIED', statusOf(calls[9]) === 'VERIFIED', (calls[9]?.result ?? '').split('\n').find((l) => l.startsWith('patch:')));
+const finalStatus = calls[10]?.result ?? '';
+check('saved evidence independently supports the current tree', statusOf(calls[10]) === 'OK'
+  && /"current_verified":true/.test(finalStatus) && /"verdict":"VERIFIED"/.test(finalStatus)
+  && !/history_warning|evidence_gaps/.test(finalStatus));
 // The case hash as the model saw the world DURING the turn: right after lock (request 3), right
 // after the attempted write (request 5), at the last request, and after the turn.
 const seen = [reqs[3]?.watchSha, reqs[5]?.watchSha, reqs[reqs.length - 1]?.watchSha, caseHashNow()];
