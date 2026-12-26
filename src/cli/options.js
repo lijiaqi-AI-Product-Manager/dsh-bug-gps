@@ -16,7 +16,7 @@ const options = {
   'max-trials': { type: 'string', default: '80' }, repo: { type: 'string', default: '.' }, id: { type: 'string' },
   serve: { type: 'string' }, 'serve-url': { type: 'string' },
   json: { type: 'boolean', default: false }, 'browser-path': { type: 'string' }, headed: { type: 'boolean', default: false },
-  limit: { type: 'string' },
+  limit: { type: 'string' }, lang: { type: 'string' },
   'require-verified': { type: 'boolean', default: false },
   help: { type: 'boolean', short: 'h', default: false },
   version: { type: 'boolean', short: 'v', default: false },
@@ -42,7 +42,11 @@ export function parseCommandLine(args) {
   if (['inspect', 'lock', 'reproduce', 'minimize'].includes(cmd)) requireOption(values, 'case');
   if (['verify', 'report'].includes(cmd)) requireOption(values, 'id');
   if (values.limit !== undefined && cmd !== 'report') throw new UsageError('--limit is for report only.');
+  if (values.lang !== undefined && cmd !== 'report') throw new UsageError('--lang is for report only.');
   if (cmd === 'report') {
+    values.lang ??= Intl.DateTimeFormat().resolvedOptions().locale.startsWith('zh') ? 'zh-CN' : 'en';
+    if (!['zh-CN', 'en'].includes(values.lang)) throw new TestDefinitionError('--lang must be zh-CN or en');
+    if (values.out !== undefined && !/\.html?$/i.test(values.out)) throw new TestDefinitionError('Use an .html filename for --out');
     values.limit = count(values.limit ?? '10', '--limit', 1);
     if (values.limit > 100) throw new TestDefinitionError('--limit cannot exceed 100');
   }
