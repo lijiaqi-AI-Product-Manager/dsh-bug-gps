@@ -21,6 +21,7 @@ import { snapshotTree, diffTrees, diffStat, describeTreeChanges } from './snapsh
 import { DEFAULT_OBSERVE_MS, EVALUATOR_VERSION, hasPositiveCheck, validateCase } from './oracle.js';
 import { parseCommand, startDevServer } from './devserver.js';
 import { EnvBlockedError, TestDefinitionError } from './errors.js';
+import { httpUrl } from './step-input.js';
 import { validateCaseId } from './case-id.js';
 import { withBaseline } from './baseline.js';
 import { canonicalJson, resolutionChanges } from './canonical.js';
@@ -87,15 +88,23 @@ function baselineTrialIssues(result) {
 
 /** Normalizes and checks a serve spec: { command: argv, url (loopback), readyTimeoutMs? }. */
 export function normalizeServe(serve) {
-  if (!serve) return undefined;
-  const command = parseCommand(serve.command);
-  if (!command.length) throw new TestDefinitionError('serve.command is empty');
-  let url;
-  try { url = new URL(serve.url); } catch { throw new TestDefinitionError(`serve.url is not a URL: ${serve.url}`); }
-  if (!/^https?:$/.test(url.protocol) || !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) {
-    throw new TestDefinitionError('serve.url must be an http(s) URL on localhost / 127.0.0.1 / [::1]');
+  if (serve === undefined) return undefined;
+  if (!serve || typeof serve !== 'object' || Array.isArray(serve)) throw new TestDefinitionError('serve must be an object with command and url');
+  const { command: raw, readyTimeoutMs } = serve;
+  const argv = Array.isArray(raw) ? raw : [raw];
+  if (argv.some(arg => typeof arg !== 'string' || /[\0\r\n]/.test(arg))) {
+    throw new TestDefinitionError('serve.command needs a single line or an array of string arguments');
   }
-  return { command, url: url.href, ...(serve.readyTimeoutMs ? { readyTimeoutMs: Number(serve.readyTimeoutMs) } : {}) };
+  const command = parseCommand(raw);
+  if (!command[0]?.trim()) throw new TestDefinitionError('serve.command needs a non-empty executable');
+  const url = httpUrl(serve.url, 'serve.url');
+  if (!['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) || url.port === '0') {
+    throw new TestDefinitionError('serve.url must use localhost, 127.0.0.1 or [::1] and a nonzero port');
+  }
+  if (readyTimeoutMs !== undefined && (!Number.isSafeInteger(readyTimeoutMs) || readyTimeoutMs < 1 || readyTimeoutMs > 2_147_483_647)) {
+    throw new TestDefinitionError('serve.readyTimeoutMs must be an integer between 1 and 2147483647');
+  }
+  return { command, url: url.href, ...(readyTimeoutMs !== undefined ? { readyTimeoutMs } : {}) };
 }
 
 /**
