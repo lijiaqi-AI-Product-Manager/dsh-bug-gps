@@ -11,9 +11,9 @@ const excluded = (file) => /(?:^|\/)\.buggps(?:\/|$)/i.test(file)
   || /(?:^|\/)vite\.config\.[^/]*\.timestamp-[^/]*\.mjs$/.test(file);
 const nulList = (files) => Buffer.from(files.join('\0') + '\0');
 
-export function git(cwd, args, { env, input, maxBuffer = 64 * 1024 * 1024, timeout = 0 } = {}) {
+export function git(cwd, args, { env, input, encoding = 'utf8', maxBuffer = 64 * 1024 * 1024, timeout = 0 } = {}) {
   return new Promise((ok, fail) => {
-    const child = execFile('git', args, { cwd, env: childEnvironment(process.env, env), maxBuffer, timeout, windowsHide: true }, (err, stdout, stderr) => {
+    const child = execFile('git', args, { cwd, env: childEnvironment(process.env, env), encoding, maxBuffer, timeout, windowsHide: true }, (err, stdout, stderr) => {
       if (err) { err.stderr = stderr; fail(err); } else ok(stdout);
     });
     child.stdin.on('error', fail);
@@ -68,11 +68,15 @@ export async function snapshotTree(repoDir) {
   }
 }
 
-/** Binary-safe patch between two snapshot trees. Returns the full text; never truncated. */
+// A user's pager, external display driver or local path prefixes must not
+// change the artifact. Never decode text hunks: Git accepts non-UTF8 bytes.
+const diffOptions = ['diff', '--no-color', '--no-ext-diff', '--no-textconv', '--src-prefix=a/', '--dst-prefix=b/', '--no-relative'];
+
+/** Raw patch bytes. Git fails the operation if the buffer limit is exceeded. */
 export async function diffTrees(repoDir, fromTree, toTree) {
-  return git(repoDir, ['diff', '--binary', '--no-color', fromTree, toTree]);
+  return git(repoDir, [...diffOptions, '--binary', '--full-index', fromTree, toTree, '--'], { encoding: 'buffer' });
 }
 
 export async function diffStat(repoDir, fromTree, toTree) {
-  return (await git(repoDir, ['diff', '--stat', '--no-color', fromTree, toTree])).trim();
+  return (await git(repoDir, [...diffOptions, '--stat', fromTree, toTree, '--'])).trim();
 }
