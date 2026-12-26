@@ -16,6 +16,7 @@ const options = {
   'max-trials': { type: 'string', default: '80' }, repo: { type: 'string', default: '.' }, id: { type: 'string' },
   serve: { type: 'string' }, 'serve-url': { type: 'string' },
   json: { type: 'boolean', default: false }, 'browser-path': { type: 'string' }, headed: { type: 'boolean', default: false },
+  limit: { type: 'string' },
   'require-verified': { type: 'boolean', default: false },
   help: { type: 'boolean', short: 'h', default: false },
   version: { type: 'boolean', short: 'v', default: false },
@@ -35,11 +36,16 @@ export function parseCommandLine(args) {
   const [cmd] = positionals;
   if (values.version || values.help) return parsed;
   if (!cmd) throw new UsageError('A command is required.');
-  if (!['demo', 'doctor', 'inspect', 'status', 'record', 'reproduce', 'minimize', 'lock', 'verify'].includes(cmd)) throw new UsageError('Unknown command.');
+  if (!['demo', 'doctor', 'inspect', 'status', 'report', 'record', 'reproduce', 'minimize', 'lock', 'verify'].includes(cmd)) throw new UsageError('Unknown command.');
   if (values['require-verified'] && cmd !== 'status') throw new UsageError('--require-verified is for status only.');
   if (positionals.length > (cmd === 'demo' ? 2 : 1)) throw new UsageError('Unexpected positional argument.');
   if (['inspect', 'lock', 'reproduce', 'minimize'].includes(cmd)) requireOption(values, 'case');
-  if (cmd === 'verify') requireOption(values, 'id');
+  if (['verify', 'report'].includes(cmd)) requireOption(values, 'id');
+  if (values.limit !== undefined && cmd !== 'report') throw new UsageError('--limit is for report only.');
+  if (cmd === 'report') {
+    values.limit = count(values.limit ?? '10', '--limit', 1);
+    if (values.limit > 100) throw new TestDefinitionError('--limit cannot exceed 100');
+  }
   if (values.id !== undefined) validateCaseId(values.id);
   if (['record', 'reproduce', 'minimize'].includes(cmd)) requireOption(values, 'url');
   if (values.url !== undefined) httpUrl(values.url, '--url');

@@ -16,6 +16,7 @@ import { minimize } from '../src/core/minimize.js';
 import { hashLock, loadCase, lockCase, normalizeServe, verifyCase } from '../src/core/caselock.js';
 import { checkReplayInputs, childEnvironment } from '../src/core/secrets.js';
 import { originLabel, reachable, serverStatus } from '../src/core/probe.js';
+import { caseReport, reportText } from '../src/core/report.js';
 import { projectStatus, statusText } from '../src/core/status.js';
 import { inspectCase, inspectionText } from '../src/core/inspect.js';
 import { validateCase } from '../src/core/oracle.js';
@@ -31,6 +32,7 @@ const USAGE = `buggps <command> [options]
 
   demo       [dir]                                                  seeded example project (git repo + ${CONFIG_FILE})
   doctor     [--repo .] [--url <dev server>]                        check node, git, browser, pnpm, dsh, serve config
+  report     --id <caseId> [--repo .] [--limit 10] [--json]        historical evidence, no replay or git
   status     [--repo .] [--id <caseId>] [--require-verified]        check saved evidence against the current tree
   inspect    --case <case.json> [--repo .] [--json]               offline checks, service and input requirements
   record     --url <dev server> [--start /path] [--out case.json]   headed recording with toolbar
@@ -62,6 +64,11 @@ try {
   if (o.help) { console.log(USAGE); process.exit(0); }
   if (cmd === 'demo') process.exitCode = await demo(positionals[1] ?? 'buggps-demo');
   else if (cmd === 'doctor') process.exitCode = await doctor();
+  else if (cmd === 'report') {
+    const result = await caseReport(resolve(o.repo), o.id, { limit: o.limit });
+    print(reportText(result), result);
+    process.exitCode = 0;
+  }
   else if (cmd === 'status') {
     const result = await projectStatus(resolve(o.repo), { caseId: o.id });
     print(statusText(result), result);
