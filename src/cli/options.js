@@ -16,6 +16,7 @@ const options = {
   'max-trials': { type: 'string', default: '80' }, repo: { type: 'string', default: '.' }, id: { type: 'string' },
   serve: { type: 'string' }, 'serve-url': { type: 'string' },
   json: { type: 'boolean', default: false }, 'browser-path': { type: 'string' }, headed: { type: 'boolean', default: false },
+  'require-verified': { type: 'boolean', default: false },
   help: { type: 'boolean', short: 'h', default: false },
   version: { type: 'boolean', short: 'v', default: false },
 };
@@ -34,7 +35,8 @@ export function parseCommandLine(args) {
   const [cmd] = positionals;
   if (values.version || values.help) return parsed;
   if (!cmd) throw new UsageError('A command is required.');
-  if (!['demo', 'doctor', 'inspect', 'record', 'reproduce', 'minimize', 'lock', 'verify'].includes(cmd)) throw new UsageError('Unknown command.');
+  if (!['demo', 'doctor', 'inspect', 'status', 'record', 'reproduce', 'minimize', 'lock', 'verify'].includes(cmd)) throw new UsageError('Unknown command.');
+  if (values['require-verified'] && cmd !== 'status') throw new UsageError('--require-verified is for status only.');
   if (positionals.length > (cmd === 'demo' ? 2 : 1)) throw new UsageError('Unexpected positional argument.');
   if (['inspect', 'lock', 'reproduce', 'minimize'].includes(cmd)) requireOption(values, 'case');
   if (cmd === 'verify') requireOption(values, 'id');

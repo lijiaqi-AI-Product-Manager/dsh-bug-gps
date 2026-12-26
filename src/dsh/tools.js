@@ -16,7 +16,8 @@ import { reproduce, Status } from '../core/reproduce.js';
 import { minimize } from '../core/minimize.js';
 import { hashCase, hashLock, loadCase, prepareLock, commitLock, normalizeServe, verifyCase, Verdict, warmupPage, withManagedServer } from '../core/caselock.js';
 import { DEFAULT_OBSERVE_MS, EVALUATOR_VERSION, hasPositiveCheck, validateCase } from '../core/oracle.js';
-import { scanHistory, readRun, notCurrentReasons } from '../core/history.js';
+import { assessRun } from '../core/proof.js';
+import { scanHistory, readRun } from '../core/history.js';
 import { snapshotTree } from '../core/snapshot.js';
 import { EnvBlockedError, TestDefinitionError } from '../core/errors.js';
 import { expectationLabel, stepLabel } from '../core/describe.js';
@@ -332,7 +333,8 @@ export function createToolSpecs({ resolveCwd, guardActive, onProject = () => {},
           const { body, lock } = await loadCase(cwd, id);
           const ref = history.byCase.get(id).runs[0];
           const r = ref && await readRun(cwd, ref);
-          const reasons = r ? notCurrentReasons(r, body, lock, tree) : [];
+          const assessment = r && await assessRun(cwd, body, lock, r, { currentTree: tree });
+          const reasons = assessment?.reasons ?? [];
           cases.push({
             case_id: id,
             expectation: expectationLabel(body.expectation),
@@ -341,7 +343,8 @@ export function createToolSpecs({ resolveCwd, guardActive, onProject = () => {},
             steps: body.steps.length,
             run_count: history.byCase.get(id).count,
             latest: r ? { run_id: r.runId, verdict: r.verdict, at: r.finishedAt, evaluator: r.evaluator ?? null,
-              applies_to_current_code: reasons.length === 0,
+              applies_to_current_code: assessment.applies, current_verified: assessment.currentVerified,
+              ...(r.verdict === Verdict.VERIFIED && assessment.gaps.length ? { evidence_gaps: assessment.gaps } : {}),
               ...(reasons.length ? { not_current_reasons: reasons } : {}) } : null,
           });
         } catch { cases.push({ case_id: id, error: 'unreadable' }); }
@@ -354,6 +357,9 @@ export function createToolSpecs({ resolveCwd, guardActive, onProject = () => {},
           message: 'Only complete, readable records are listed. Review any gaps before relying on the latest result.' };
       }
       if (cases.some((c) => c.latest && !c.latest.applies_to_current_code)) out.note = 'A latest verdict with applies_to_current_code=false has different or unavailable code, locked conditions or evaluator evidence; inspect not_current_reasons and verify again before relying on it.';
+      if (cases.some(c => c.latest?.evidence_gaps?.length)) {
+        out.note = (out.note ? out.note + ' ' : '') + 'Some historical VERIFIED records lack supporting evidence. Check evidence_gaps and verify again.';
+      }
       if (args.url) out.dev_server = (await reachable(args.url)) ? 'reachable' : 'NOT reachable';
       if (args.check_browser) {
         try { const env = await launchBrowser(); out.browser = `${env.channel} ${env.version}`; await env.browser.close(); } catch (err) { out.browser = `NOT usable: ${err.message}`; }
