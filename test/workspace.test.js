@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdir, writeFile, readFile, realpath, readdir } from 'node:fs/promises';
+import { mkdir, writeFile, readFile, realpath, readdir, symlink, unlink } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { git, snapshotTree } from '../src/core/snapshot.js';
 import { withBaseline } from '../src/core/baseline.js';
@@ -71,4 +71,50 @@ test('a missing baseline application folder fails closed without creating an emp
   let called = false;
   await assert.rejects(withBaseline(app, tree, { command: ['node', 'serve.js'] }, async () => { called = true; }), /application directory/);
   assert.equal(called, false);
+});
+
+test('a repository alias relocates sibling scripts even when the candidate deleted them', async t => {
+  const { root, app } = await workspace(t);
+  const parent = await tempRepo();
+  t.after(parent.cleanup);
+  const alias = join(parent.root, 'Workspace Alias');
+  const sibling = join(root, 'shared.js');
+  await writeFile(sibling, 'baseline-only');
+  const tree = await snapshotTree(app);
+  await unlink(sibling);
+  await symlink(await realpath(root), alias, process.platform === 'win32' ? 'junction' : 'dir');
+  try {
+    const aliasApp = join(alias, 'apps', 'Web 客户端');
+    const outside = join(parent.root, 'outside.js');
+    const args = ['node', join(alias, 'shared.js'), alias, join(aliasApp, 'app.js'),
+      join(await realpath(root), 'shared.js'), outside, alias + '-other', '--dev'];
+    const spec = { command: [...args] };
+    await withBaseline(aliasApp, tree, spec, async (dir, serve) => {
+      const baseline = resolve(dir, '..', '..');
+      assert.deepEqual(serve.command, ['node', join(baseline, 'shared.js'), baseline, join(dir, 'app.js'),
+        join(baseline, 'shared.js'), outside, alias + '-other', '--dev']);
+      assert.equal(await readFile(serve.command[1], 'utf8'), 'baseline-only');
+      assert.deepEqual(spec.command, args);
+    });
+  } finally {
+    await unlink(alias);
+  }
+});
+
+test('a link pointing only at the app must not capture files outside the repository', async t => {
+  const { app } = await workspace(t);
+  const parent = await tempRepo();
+  t.after(parent.cleanup);
+  const alias = join(parent.root, 'apps', 'Link');
+  await mkdir(join(parent.root, 'apps'));
+  const outside = join(parent.root, 'shared.js');
+  const spec = { command: ['node', join(alias, 'app.js'), outside] };
+  await symlink(await realpath(app), alias, process.platform === 'win32' ? 'junction' : 'dir');
+  try {
+    await withBaseline(alias, await snapshotTree(app), spec, async (dir, serve) => {
+      assert.deepEqual(serve.command, ['node', join(dir, 'app.js'), outside]);
+    });
+  } finally {
+    await unlink(alias);
+  }
 });

@@ -1,17 +1,36 @@
 import { createHash } from 'node:crypto';
 import { lstat, mkdtemp, readFile, readdir, realpath, rm, symlink, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { git, repositoryRoot } from './snapshot.js';
 import { EnvBlockedError } from './errors.js';
 
 const checkSignal = (signal) => { signal?.throwIfAborted(); };
 
-function relocated(argv, source, target) {
+async function relocated(argv, repoDir, source, root, subdir) {
+  // Windows may spell TEMP with an 8.3 alias while Git and Node report
+  // long paths. Match the caller's spelling at each verified workspace
+  // ancestor, including paths to files deleted by the candidate.
+  const mappings = [];
+  let caller = resolve(repoDir);
+  let canonical = join(source, subdir);
+  let destination = join(root, subdir);
+  while (relative(caller, canonical) !== '') {
+    if (relative(await realpath(caller), canonical) !== '') break;
+    mappings.push([caller, destination]);
+    if (canonical === source || dirname(caller) === caller) break;
+    caller = dirname(caller);
+    canonical = dirname(canonical);
+    destination = dirname(destination);
+  }
+  mappings.push([source, root]);
   return argv.map((arg) => {
     if (!isAbsolute(arg)) return arg;
-    const rel = relative(source, arg);
-    return rel === '' || (rel !== '..' && !rel.startsWith('..' + sep) && !isAbsolute(rel)) ? join(target, rel) : arg;
+    for (const [from, to] of mappings) {
+      const rel = relative(from, arg);
+      if (rel !== '..' && !rel.startsWith('..' + sep) && !isAbsolute(rel)) return join(to, rel);
+    }
+    return arg;
   });
 }
 
@@ -73,8 +92,9 @@ export async function withBaseline(repoDir, tree, serve, run, { signal } = {}) {
       runtimeInputs.push({ path: pathLabel(join(project, entry.name)), mode: 'copied-environment', sha256: createHash('sha256').update(bytes).digest('hex') });
     }
     checkSignal(signal);
-    const localArgs = relocated(serve.command, repoDir, project);
-    const result = await run(project, { ...serve, command: relocated(localArgs, source, root) });
+    const command = await relocated(serve.command, repoDir, source, root, subdir);
+    checkSignal(signal);
+    const result = await run(project, { ...serve, command });
     return { result, runtimeInputs };
   } finally {
     // Unlink owned junctions before removing the worktree; dependency targets remain intact.
