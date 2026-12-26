@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 // Filter before adding files, so run artifacts never enter the object database.
-const excluded = (file) => file === '.buggps' || file.startsWith('.buggps/')
+const excluded = (file) => /(?:^|\/)\.buggps(?:\/|$)/i.test(file)
   || /(?:^|\/)vite\.config\.[^/]*\.timestamp-[^/]*\.mjs$/.test(file);
 const nulList = (files) => Buffer.from(files.join('\0') + '\0');
 
@@ -32,8 +32,12 @@ export async function describeTreeChanges(repoDir, before, after) {
   }
 }
 
+export async function repositoryRoot(repoDir) {
+  return (await git(repoDir, ['rev-parse', '--show-toplevel'])).replace(/\r?\n$/, '');
+}
+
 export async function snapshotTree(repoDir) {
-  const root = (await git(repoDir, ['rev-parse', '--show-toplevel'])).trimEnd();
+  const root = await repositoryRoot(repoDir);
   const dir = await mkdtemp(join(tmpdir(), 'buggps-idx-'));
   const env = { GIT_INDEX_FILE: join(dir, 'index') };
   try {
