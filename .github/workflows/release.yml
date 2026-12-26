@@ -26,6 +26,8 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts --no-fund
       - run: npm run check:distribution
+      - run: npm run check:media
+      - run: npm run check:guides
       - run: node --test test/classify.test.js test/navigation.test.js test/step-input.test.js test/serve-input.test.js test/trace.test.js
       - name: Build and validate one release archive
         run: |

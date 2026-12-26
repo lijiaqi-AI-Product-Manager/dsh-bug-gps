@@ -31,6 +31,7 @@ test('HTML is self-contained and escapes untrusted strings even after projection
   assert.match(html, /&lt;script&gt;/);
   assert.doesNotMatch(html, /<script|<iframe|private-fixture-value|127\.0\.0\.1|file:\/\/|<form/);
   assert.doesNotMatch(html, /src="/);
+  assert.doesNotMatch(html, /[ \t]+$/m);
 });
 test('when no saved verification is available, the report does not invent one', async t => {
   const { root, id } = await fixture(t);

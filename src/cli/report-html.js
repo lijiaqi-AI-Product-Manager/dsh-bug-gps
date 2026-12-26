@@ -57,8 +57,8 @@ export function renderReport(report, language = 'en') {
       <summary>${time(run.at)}<span class="tag">${escape(run.verdict)}</span>
       <strong class="${run.supported ? 'verified' : 'review'}">${run.supported ? matched : review}</strong></summary>
       <div class="detail"><p class="tallies"><span>${t('候选代码', 'Candidate')} · ${tally(run.candidate)}</span> <span>${t('原代码对照', 'Control')} · ${tally(run.control)}</span></p>
-      ${location.length ? `<p>${t('首个异常位置', 'First issue in sample')} · ${location.join(' · ')}</p>` : ''}
-      ${diagnostics(run)}
+${location.length ? `<p>${t('首个异常位置', 'First issue in sample')} · ${location.join(' · ')}</p>` : ''}
+${diagnostics(run)}
       <p class="sub">${patchName(run.patch)} · ${t('代码树', 'Tree')} <code>${escape(run.tree)}</code> · <code>${escape(run.evaluator)}</code></p></div>
     </details>`;
   };
