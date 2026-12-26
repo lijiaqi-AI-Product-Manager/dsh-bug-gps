@@ -1,12 +1,12 @@
 {
   "schema": "buggps.demo/v1",
   "kind": "seeded-scripted-demo",
-  "engineCommit": "33890a7bc8e22ce7049d3dbdf49eca198a99116a",
+  "engineCommit": "9cca92a533cd60efac67ade736b2323b2cf81494",
   "generatorHashFormat": "utf8-lf",
-  "generatorSha256": "590f61b5ae479d41bc3da61b2f94e64a3d93d0471fba6fe60f4fd62abf2ccfac",
-  "caseSha256": "aba91ffd80ce5b49d3396114bddc431d2d26c06d30fe9ff2a2c37f3eac82e086",
-  "lockSha256": "e43c9ec00ece3fbc6c92813ee9e8417dcb8999beee9a36c0461728c310537e2a",
-  "patchSha256": "985ded3e317fec6cabddf1ba70f8ac9f84705a669cb22e21f201069c1f0f729c",
+  "generatorSha256": "537cd3cadb2f066213f2993b5bfd8587e6bfa30c3cb099b3d33853ff5c0373fe",
+  "caseSha256": "eba0931342dfb8684ebb471847b3a859fbbe30adb5ab2e72c07abf7723f9e1c0",
+  "lockSha256": "23b64556dcde53c3b8158229d0b3b1132af287901d74f1a8910548427fc30487",
+  "patchSha256": "bcaf3c4cf3da541e4c6f11e5bad3909170b1fa1188c1e079bb1fd76f39022b4b",
   "caseDefinition": {
     "schema": "buggps.case/v1",
     "id": "coupon",
@@ -17,8 +17,8 @@
       },
       {
         "action": "viewport",
-        "width": 960,
-        "height": 600,
+        "width": 1280,
+        "height": 800,
         "pinned": true
       },
       {
@@ -29,7 +29,8 @@
             "role": "button",
             "name": "Add Apple"
           }
-        ]
+        ],
+        "wasEnabled": true
       },
       {
         "action": "click",
@@ -39,7 +40,27 @@
             "role": "button",
             "name": "Add Cherry"
           }
-        ]
+        ],
+        "wasEnabled": true
+      },
+      {
+        "action": "click",
+        "target": [
+          {
+            "by": "role",
+            "role": "combobox",
+            "name": "Sort"
+          },
+          {
+            "by": "label",
+            "value": "Sort"
+          },
+          {
+            "by": "css",
+            "value": "#sort"
+          }
+        ],
+        "wasEnabled": true
       },
       {
         "action": "select",
@@ -58,7 +79,8 @@
             "value": "#sort"
           }
         ],
-        "value": "price"
+        "value": "price",
+        "wasEnabled": true
       },
       {
         "action": "click",
@@ -68,7 +90,8 @@
             "role": "button",
             "name": "Remove Cherry"
           }
-        ]
+        ],
+        "wasEnabled": true
       },
       {
         "action": "click",
@@ -78,16 +101,27 @@
             "role": "button",
             "name": "Add Banana"
           }
-        ]
+        ],
+        "wasEnabled": true
       },
       {
         "action": "click",
         "target": [
           {
             "by": "text",
+            "value": "Shipping info",
+            "within": {
+              "role": "main",
+              "name": ""
+            },
+            "index": 0
+          },
+          {
+            "by": "text",
             "value": "Shipping info"
           }
-        ]
+        ],
+        "wasEnabled": true
       },
       {
         "action": "fill",
@@ -106,7 +140,8 @@
             "value": "#coupon"
           }
         ],
-        "value": "SAVE10"
+        "value": "SAVE10",
+        "wasEnabled": true
       },
       {
         "action": "click",
@@ -120,7 +155,8 @@
             "by": "css",
             "value": "#apply-coupon"
           }
-        ]
+        ],
+        "wasEnabled": true
       },
       {
         "action": "click",
@@ -130,7 +166,8 @@
             "role": "button",
             "name": "Remove Apple"
           }
-        ]
+        ],
+        "wasEnabled": true
       }
     ],
     "minimizedSteps": [
@@ -140,8 +177,8 @@
       },
       {
         "action": "viewport",
-        "width": 960,
-        "height": 600,
+        "width": 1280,
+        "height": 800,
         "pinned": true
       },
       {
@@ -152,7 +189,8 @@
             "role": "button",
             "name": "Add Apple"
           }
-        ]
+        ],
+        "wasEnabled": true
       },
       {
         "action": "click",
@@ -162,7 +200,8 @@
             "role": "button",
             "name": "Add Banana"
           }
-        ]
+        ],
+        "wasEnabled": true
       },
       {
         "action": "fill",
@@ -181,7 +220,8 @@
             "value": "#coupon"
           }
         ],
-        "value": "SAVE10"
+        "value": "SAVE10",
+        "wasEnabled": true
       },
       {
         "action": "click",
@@ -195,7 +235,8 @@
             "by": "css",
             "value": "#apply-coupon"
           }
-        ]
+        ],
+        "wasEnabled": true
       },
       {
         "action": "click",
@@ -205,7 +246,8 @@
             "role": "button",
             "name": "Remove Apple"
           }
-        ]
+        ],
+        "wasEnabled": true
       }
     ],
     "expectation": {
@@ -222,6 +264,25 @@
       ],
       "equals": "$18.00"
     },
+    "source": "recorded",
+    "captureVersion": "buggps.capture/v2",
+    "capturedChecks": [
+      {
+        "kind": "text",
+        "target": [
+          {
+            "by": "testId",
+            "value": "total"
+          },
+          {
+            "by": "css",
+            "value": "#total"
+          }
+        ],
+        "observed": "$17.00"
+      }
+    ],
+    "expectedFrom": "$17.00",
     "browser": {
       "viewport": {
         "width": 746,
@@ -245,15 +306,15 @@
   },
   "environment": {
     "browser": "msedge",
-    "version": "156.0.4314.58",
+    "version": "159.0.4402.72",
     "node": "v24.22.0",
     "platform": "win32"
   },
-  "recordedSteps": 11,
+  "recordedSteps": 12,
   "minimization": {
-    "from": 11,
+    "from": 12,
     "to": 7,
-    "trials": 15,
+    "trials": 16,
     "probe_runs": 2,
     "model_calls": 0,
     "note": "A verified shorter path that still shows the same failure, for reading the code. Not proven minimal and not a cause; the full recording decides verification."
@@ -270,34 +331,107 @@
       {
         "method": "poll",
         "intervalMs": 50,
-        "samples": 17,
-        "elapsedMs": 1012,
-        "maxGapMs": 69
-      },
-      {
-        "method": "poll",
-        "intervalMs": 50,
-        "samples": 17,
-        "elapsedMs": 1003,
-        "maxGapMs": 65
+        "samples": 18,
+        "elapsedMs": 1017,
+        "maxGapMs": 64
       },
       {
         "method": "poll",
         "intervalMs": 50,
         "samples": 18,
-        "elapsedMs": 1005,
-        "maxGapMs": 68
+        "elapsedMs": 1009,
+        "maxGapMs": 64
+      },
+      {
+        "method": "poll",
+        "intervalMs": 50,
+        "samples": 18,
+        "elapsedMs": 1013,
+        "maxGapMs": 64
       }
     ]
   },
   "baselineControl": {
     "status": "REPRODUCED",
+    "trace": {
+      "attempts": 3,
+      "sample": [
+        {
+          "run": 1,
+          "outcome": "fail",
+          "step": null,
+          "check": 1,
+          "late": false,
+          "ms": 1367
+        },
+        {
+          "run": 2,
+          "outcome": "fail",
+          "step": null,
+          "check": 1,
+          "late": false,
+          "ms": 1444
+        },
+        {
+          "run": 3,
+          "outcome": "fail",
+          "step": null,
+          "check": 1,
+          "late": false,
+          "ms": 1464
+        }
+      ],
+      "omitted": 0,
+      "slowest": [
+        {
+          "step": 5,
+          "maxMs": 115,
+          "samples": 3,
+          "meanMs": 106
+        },
+        {
+          "step": 1,
+          "maxMs": 98,
+          "samples": 3,
+          "meanMs": 88
+        },
+        {
+          "step": 3,
+          "maxMs": 58,
+          "samples": 3,
+          "meanMs": 56
+        },
+        {
+          "step": 7,
+          "maxMs": 50,
+          "samples": 3,
+          "meanMs": 47
+        },
+        {
+          "step": 8,
+          "maxMs": 45,
+          "samples": 3,
+          "meanMs": 43
+        }
+      ],
+      "lateFailures": 0,
+      "peakGapMs": null,
+      "pageErrors": 0
+    },
+    "navigation": {
+      "sameOrigin": true,
+      "documents": 3,
+      "unbound": []
+    },
     "tally": {
       "fail": 3
     },
     "observed": "$17.00",
-    "signatureKey": "{\"actual\":\"$17.00\",\"kind\":\"text\",\"resolution\":{\"by\":\"testId\",\"value\":\"total\"},\"target\":\"testId=total\"}",
+    "signatureKey": "{\"actual\":\"$17.00\",\"check\":0,\"checks\":[{\"check\":0,\"outcome\":\"fail\",\"signature\":{\"actual\":\"$17.00\",\"kind\":\"text\",\"resolution\":{\"by\":\"testId\",\"value\":\"total\"},\"target\":\"testId=total\"}}],\"kind\":\"text\",\"resolution\":{\"by\":\"testId\",\"value\":\"total\"},\"target\":\"testId=total\"}",
     "matchesLockedFailure": true,
+    "stepIndex": null,
+    "trialIssues": [],
+    "trialIssuesOmitted": 0,
     "resolutionChanges": [],
     "resolutionProfile": {
       "step:2": [
@@ -310,21 +444,24 @@
         "{\"by\":\"role\",\"name\":\"Sort\",\"role\":\"combobox\"}"
       ],
       "step:5": [
-        "{\"by\":\"role\",\"name\":\"Remove Cherry\",\"role\":\"button\"}"
+        "{\"by\":\"role\",\"name\":\"Sort\",\"role\":\"combobox\"}"
       ],
       "step:6": [
-        "{\"by\":\"role\",\"name\":\"Add Banana\",\"role\":\"button\"}"
+        "{\"by\":\"role\",\"name\":\"Remove Cherry\",\"role\":\"button\"}"
       ],
       "step:7": [
-        "{\"by\":\"text\",\"value\":\"Shipping info\"}"
+        "{\"by\":\"role\",\"name\":\"Add Banana\",\"role\":\"button\"}"
       ],
       "step:8": [
-        "{\"by\":\"role\",\"name\":\"Coupon\",\"role\":\"textbox\"}"
+        "{\"by\":\"text\",\"index\":0,\"value\":\"Shipping info\",\"within\":{\"name\":\"\",\"role\":\"main\"}}"
       ],
       "step:9": [
-        "{\"by\":\"role\",\"name\":\"Apply coupon\",\"role\":\"button\"}"
+        "{\"by\":\"role\",\"name\":\"Coupon\",\"role\":\"textbox\"}"
       ],
       "step:10": [
+        "{\"by\":\"role\",\"name\":\"Apply coupon\",\"role\":\"button\"}"
+      ],
+      "step:11": [
         "{\"by\":\"role\",\"name\":\"Remove Apple\",\"role\":\"button\"}"
       ],
       "final:0": [
@@ -333,7 +470,19 @@
     },
     "runtimeInputs": [],
     "reason": null,
-    "durationMs": 2905
+    "durationMs": 4274
   },
-  "mediaSeconds": 45.6
+  "mediaSeconds": 45.6,
+  "media": [
+    {
+      "name": "buggps-demo.gif",
+      "bytes": 358761,
+      "sha256": "b71c2450e6025e9eac9bccd2cefd684a04cf570e98a10192f968a12b52ce811f"
+    },
+    {
+      "name": "buggps-demo.mp4",
+      "bytes": 541933,
+      "sha256": "335e88796aa9d8be0542d20f521b6e2b6f4c8779765d912ead8a825290e878ab"
+    }
+  ]
 }

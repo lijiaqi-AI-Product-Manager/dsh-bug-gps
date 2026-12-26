@@ -270,7 +270,11 @@ await writeFile(join(OUT, 'demo-run.json'), JSON.stringify({
   wrongVerdict: wrong.status, correctedVerdict: ok.status, runs: ok.runs,
   observation: ok.observation,
   baselineControl: ok.baseline_control, mediaSeconds,
-}, null, 2));
+  media: await Promise.all(['buggps-demo.gif', 'buggps-demo.mp4'].map(async (name) => {
+    const bytes = await readFile(join(OUT, name));
+    return { name, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') };
+  })),
+}, null, 2) + '\n');
 } finally {
   try { await dispose(); } finally {
     for (const [dir, prefix] of [[process.env.KEEP_FRAMES ? null : frameDir, 'buggps-frames-'], [repo, 'buggps-demo-']]) {
