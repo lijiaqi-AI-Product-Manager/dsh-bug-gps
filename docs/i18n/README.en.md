@@ -38,7 +38,7 @@ npx --no-install buggps inspect --repo cart --case cart/coupon.json
 npx --no-install buggps report --repo cart --id coupon --out report.html --lang en
 ```
 
-**1.x → 2.0.0** · `buggps.oracle/v11`
+**1.x → 2.0.0** · `buggps.oracle/v12`
 
 Keep older cases. Reproduce the original failure and use a new ID to lock it with the new evaluator. After upgrading, record older browser drafts again. Locking checks the captured text, values and visibility. Actions in embedded frames or other tabs keep the draft incomplete.
 

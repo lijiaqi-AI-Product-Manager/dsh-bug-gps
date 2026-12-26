@@ -15,7 +15,7 @@ npx --no-install buggps status --repo cart --id coupon --require-verified
 - `inspect` 检查输入、步骤和服务配置，不启动浏览器。
 - `report` 导出可离线打开的中英文历史报告。`status --require-verified` 另行检查当前代码与证据是否一致。
 - 托管验证会留意跳转离开原服务、补丁缺失、锁定文件改动与观察不完整。补丁保留二进制及非 UTF-8 字节。
-- 旧用例原件可以保留。评估器升级到 `buggps.oracle/v11` 后，旧版失败证据须先在原始代码上重新确认，再使用新 ID 锁定。已有文件不会被自动覆盖。
+- 旧用例原件可以保留。评估器升级到 `buggps.oracle/v12` 后，旧版失败证据须先在原始代码上重新确认，再使用新 ID 锁定。已有文件不会被自动覆盖。
 - DSH 的状态列表默认省略业务文本。Windows 自定义批处理请改为可执行文件或 Node 加脚本路径。只运行可信项目的启动命令。
 
 [升级与使用说明](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/blob/v2.0.0/docs/installation.md) · [宿主测试范围](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/blob/v2.0.0/docs/host-compatibility.md)

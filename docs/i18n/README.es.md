@@ -38,7 +38,7 @@ npx --no-install buggps inspect --repo cart --case cart/coupon.json
 npx --no-install buggps report --repo cart --id coupon --out report.html --lang en
 ```
 
-**1.x → 2.0.0** · `buggps.oracle/v11`
+**1.x → 2.0.0** · `buggps.oracle/v12`
 
 Conserva los casos anteriores. Reproduce el fallo en el código original y guarda el caso con otro identificador. Tras actualizar, vuelve a grabar los registros antiguos. El bloqueo comprueba el texto, los valores y la visibilidad capturados. Las acciones en marcos u otras pestañas dejan la grabación incompleta.
 

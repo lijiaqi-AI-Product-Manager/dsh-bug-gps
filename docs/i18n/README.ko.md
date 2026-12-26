@@ -38,7 +38,7 @@ npx --no-install buggps inspect --repo cart --case cart/coupon.json
 npx --no-install buggps report --repo cart --id coupon --out report.html --lang en
 ```
 
-**1.x → 2.0.0** · `buggps.oracle/v11`
+**1.x → 2.0.0** · `buggps.oracle/v12`
 
 이전 기록은 보존하고 원래 코드에서 실패를 재현한 후 새 ID로 검증 조건을 고정하세요. 업그레이드 후에는 이전 브라우저 기록을 다시 만드세요. 잠글 때 기록한 텍스트, 입력값과 표시 상태를 확인합니다. 프레임이나 다른 탭의 작업이 있으면 미완료 기록으로 처리합니다.
 

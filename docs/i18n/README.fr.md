@@ -38,7 +38,7 @@ npx --no-install buggps inspect --repo cart --case cart/coupon.json
 npx --no-install buggps report --repo cart --id coupon --out report.html --lang en
 ```
 
-**1.x → 2.0.0** · `buggps.oracle/v11`
+**1.x → 2.0.0** · `buggps.oracle/v12`
 
 Conservez les anciens cas. Reproduisez le problème dans le code initial puis enregistrez le cas sous un nouvel identifiant. Après la mise à jour, recommencez les anciens enregistrements. Le verrouillage vérifie le texte, les valeurs et la visibilité capturés. Les actions dans des cadres intégrés ou d’autres onglets rendent l’enregistrement incomplet.
 

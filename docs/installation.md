@@ -32,7 +32,7 @@ dsh --profile headless --dump-config
 2. 在项目根目录核对 `buggps.config.json` 的 `serve.command` 和本机 URL，只执行可信代码。导入的草稿自身不能授权运行进程。托管验证使用独立端口，页面跳出原服务后不能据此确认修复。Windows 自定义批处理请换成可执行程序或 `["node", "scripts/dev.mjs"]` 这类显式入口。
 3. 运行 `npx --no-install buggps doctor --standalone` 检查本机与端口，再用 `npx --no-install buggps inspect --case case.json` 检查草稿。独立检查不会复跑业务场景。
 4. 在原始失败代码上复现问题。缺少 `buggps.capture/v2` 采集证据的旧录制要重录。保留完整的文本、输入值与可见性原始状态。仅支持原始顶层页面，嵌套框架和新增标签页中的动作会使录制不完整。
-5. 检查器升级到 `buggps.oracle/v11`。以新的 ID 锁定原始失败，用相同预期验证修复，再用 `status --require-verified` 复核当前代码。不要直接改旧锁、填入新检查器版本或覆盖旧记录。
+5. 检查器升级到 `buggps.oracle/v12`。以新的 ID 锁定原始失败，用相同预期验证修复，再用 `status --require-verified` 复核当前代码。不要直接改旧锁、填入新检查器版本或覆盖旧记录。
 6. `report --id <id> --lang zh-CN --out review.html` 导出离线历史摘要。每次使用新文件名，优先放在工作区外或被 Git 忽略的目录。分享前再次检查。报告不会重新执行应用。
 
 [1.0.0 的安装与历史测试](verification/1.0.0/README.md)保留原版本的证据范围。
@@ -56,6 +56,6 @@ For the standalone CLI, install Node 20 or later, Git and Chrome or Edge. Run th
 
 For DSH, check the [exact host and Node matrix](host-compatibility.md) and make pnpm ≥10 available. Replace the path above with the absolute path to the downloaded archive and use your instance's profile. Restart the same instance, then call `buggps_status` in the target project. Windows headless integration used real hosts and scripted model responses. Desktop installation needs separate confirmation. Status omits application text by default. Only request `include_details: true` for a named `case_id` if it is appropriate to share those values.
 
-Keep old records and the original source. Check the local `serve` command, use a dedicated port and stay on the managed origin. Run only trusted code. Replace custom Windows batch wrappers with executables or Node scripts. Use `doctor --standalone` for prerequisites and `inspect --case case.json` to check input without replay. Re-record drafts that lack `buggps.capture/v2` evidence. Use one top-level page. Under `buggps.oracle/v11`, reproduce the original failure again, use a fresh case ID, then verify the candidate. The [historical evidence](verification/1.0.0/README.md) retains its original scope.
+Keep old records and the original source. Check the local `serve` command, use a dedicated port and stay on the managed origin. Run only trusted code. Replace custom Windows batch wrappers with executables or Node scripts. Use `doctor --standalone` for prerequisites and `inspect --case case.json` to check input without replay. Re-record drafts that lack `buggps.capture/v2` evidence. Use one top-level page. Under `buggps.oracle/v12`, reproduce the original failure again, use a fresh case ID, then verify the candidate. The [historical evidence](verification/1.0.0/README.md) retains its original scope.
 
 To remove a local install, run `npm uninstall dsh-bug-gps`. For DSH, use the removal commands above with the same profile, then restart. Project evidence stays in place.

@@ -12,7 +12,7 @@ import { validateRecording } from './recording-contract.js';
 
 // Includes action resolution semantics: earlier runs must not remain current after
 // changing which recorded target receives an action.
-export const EVALUATOR_VERSION = 'buggps.oracle/v11';
+export const EVALUATOR_VERSION = 'buggps.oracle/v12';
 
 export const EXPECTATION_KINDS = ['text', 'value', 'visible', 'hidden', 'count', 'no-page-error', 'no-console-error', 'no-failed-request'];
 // "Nothing went wrong" kinds. On their own they cannot show the feature works again (deleting

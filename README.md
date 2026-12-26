@@ -137,7 +137,7 @@ dsh --profile headless --dump-config
 
 ## 从 1.x 升级
 
-保留旧证据。检查器升级为 `buggps.oracle/v11`，旧锁的修复结果不能直接沿用。恢复原始失败代码，在确认预期和录制数据后用新 ID 重新锁定。旧采集格式需重新录制。Windows 自定义批处理请换为可执行文件或显式 Node 脚本入口。详见[迁移步骤](docs/installation.md)。
+保留旧证据。检查器升级为 `buggps.oracle/v12`，旧锁的修复结果不能直接沿用。恢复原始失败代码，在确认预期和录制数据后用新 ID 重新锁定。旧采集格式需重新录制。Windows 自定义批处理请换为可执行文件或显式 Node 脚本入口。详见[迁移步骤](docs/installation.md)。
 
 ## 保护机制与已知限制
 

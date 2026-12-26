@@ -38,7 +38,7 @@ npx --no-install buggps inspect --repo cart --case cart/coupon.json
 npx --no-install buggps report --repo cart --id coupon --out report.html --lang en
 ```
 
-**1.x → 2.0.0** · `buggps.oracle/v11`
+**1.x → 2.0.0** · `buggps.oracle/v12`
 
 Behalte alte Fälle. Stelle den Fehler im ursprünglichen Code nach und speichere den Fall unter einer neuen ID. Nach einem Update ältere Browseraufzeichnungen neu erstellen. Beim Festschreiben werden erfasster Text, Werte und Sichtbarkeit geprüft. Aktionen in Frames oder anderen Tabs lassen die Aufzeichnung unvollständig.
 
