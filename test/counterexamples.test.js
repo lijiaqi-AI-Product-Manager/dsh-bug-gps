@@ -87,7 +87,10 @@ test('"no error" only: deleting the feature removes the error but is NEEDS_REVIE
   } finally { await restore(); }
 });
 
-test('"no error" + a positive check: deleting the feature is DIFFERENT_FAILURE, the real fix is VERIFIED', async () => {
+// This one test includes recording, a managed lock, two different candidate
+// checks and an independent original control. Slow Windows runs can exceed
+// the two-minute per-test default. Each individual replay retains its budget.
+test('"no error" + a positive check: deleting the feature is DIFFERENT_FAILURE, the real fix is VERIFIED', { timeout: 300_000 }, async () => {
   const s = await recordSession(env.browser, env.url, 'changelog-crash');
   const also = [{ kind: 'text', target: [{ by: 'css', value: '#changelog' }], equals: '0.1.0 initial' }];
   const locked = await lockCase(env.browser, env, repo.root, { ...s, also, serve }, { baseUrl: env.url, id: 'crash-pos' });

@@ -2,6 +2,16 @@
   "schema": "buggps.distribution-targets/v1",
   "rulesCheckedOn": "2026-11-04",
   "release": {
+    "version": "2.0.0",
+    "npmPublished": null,
+    "defaultBranchReady": null,
+    "desktopAccepted": false,
+    "githubReleased": null,
+    "githubRelease": "https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/releases/tag/v2.0.0",
+    "scope": "Build-time snapshot. Null means pending independent verification. Check the release and package registry for current availability."
+  },
+  "observation": "1.0.0 historical directory observations, with their own dates and sources. These statuses do not describe publication or desktop acceptance of 2.0.0.",
+  "previousRelease": {
     "version": "1.0.0",
     "npmPublished": true,
     "defaultBranchReady": true,
@@ -15,7 +25,6 @@
     "npmIntegrity": "sha512-CGfhaHK4QGhYLCuVjjt8auT/+gOXHPvppvyBZFoH5xMVxoIMkvf2S72sstgZMDRf+lBOq83QEfbOj5Fi9jJkjA==",
     "npmVerification": "docs/verification/1.0.0/npm.json"
   },
-  "observation": "Dated catalog submissions and public records. npm1.0.0 is published and anonymously installed in clean headless/web Profiles; each directory admission, install label and recommendation remains separate.",
   "targets": [
     {
       "id": "awesome-dsh-plugin",
