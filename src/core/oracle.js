@@ -7,6 +7,7 @@ import { validateObserveMs } from './observation.js';
 import { browserOptions, validateViewport } from './browser-options.js';
 import { canonicalJson } from './canonical.js';
 import { validatePasteStep } from './editor-input.js';
+import { validateStepValue } from './step-input.js';
 import { validateRecording } from './recording-contract.js';
 
 // Includes action resolution semantics: earlier runs must not remain current after
@@ -44,6 +45,7 @@ export function validateExpectation(exp, { checkpoint = false } = {}) {
 /** Validates the whole contract of a case: primary expectation, extra checks, checkpoints. */
 export function validateCase(testCase) {
   if (!testCase || typeof testCase !== 'object' || Array.isArray(testCase)) throw new TestDefinitionError('Case definition must be an object');
+  if (testCase.match !== undefined && !['strict', 'loose'].includes(testCase.match)) throw new TestDefinitionError('match must be strict or loose');
   if (!Array.isArray(testCase.steps)) throw new TestDefinitionError('steps must be an array');
   if (testCase.also !== undefined && !Array.isArray(testCase.also)) throw new TestDefinitionError('also must be an array');
   if (testCase.minimizedSteps !== undefined && !Array.isArray(testCase.minimizedSteps)) throw new TestDefinitionError('minimizedSteps must be an array');
@@ -52,6 +54,7 @@ export function validateCase(testCase) {
       if (!step || typeof step !== 'object' || Array.isArray(step)) throw new TestDefinitionError(`${field}[${index}] must be an object`);
       if (!['goto', 'key', 'viewport', 'exit-fullscreen', 'click', 'hover', 'fill', 'select', 'check', 'press', 'paste'].includes(step.action)) throw new TestDefinitionError(`${field}[${index}] has an unsupported action`);
       if (!['goto', 'key', 'viewport', 'exit-fullscreen'].includes(step.action)) candidatesOf(step.target);
+      validateStepValue(step, `${field}[${index}]`);
       if (step.check !== undefined) validateExpectation(step.check, { checkpoint: true });
       if (step.pinned !== undefined && typeof step.pinned !== 'boolean') throw new TestDefinitionError(`${field}[${index}].pinned must be a boolean`);
       if (step.action === 'viewport') validateViewport(step);
