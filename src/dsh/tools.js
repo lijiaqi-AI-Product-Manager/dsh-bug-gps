@@ -3,7 +3,8 @@
 // nothing here imports DSH packages. Every verdict comes from the core, never from the model.
 import { realpathSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
+import { evidenceDirectory, writeNewFile } from '../core/evidence-store.js';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { launchBrowser } from '../core/browser.js';
 import { startRecording } from '../core/recorder.js';
@@ -154,10 +155,9 @@ export function createToolSpecs({ resolveCwd, guardActive, onProject = () => {},
         const steps = await rec.stop();
         if (how === 'aborted') return { status: 'ABORTED', message: 'recording cancelled; nothing saved', next: NEXT[Verdict.ABORTED] };
         const draftId = randomUUID();
-        const file = join(cwd, '.buggps', 'drafts', `${draftId}.json`);
-        await mkdir(join(cwd, '.buggps', 'drafts'), { recursive: true });
+        const file = join(await evidenceDirectory(cwd, 'drafts', { create: true }), draftId + '.json');
         const { expectation, also, expectedFrom, browser, captureIssues, captureVersion, capturedChecks } = rec.result;
-        await writeFile(file, JSON.stringify({ schema: 'buggps.draft/v1', id: draftId, name: String(args.name ?? '').slice(0, 200), source: 'recorded', captureVersion, capturedChecks, baseUrl: args.url, steps, expectation, ...(also.length ? { also } : {}), ...(captureIssues.length ? { captureIssues } : {}), browser, expectedFrom, recordedAt: new Date().toISOString(), endedBy: how }, null, 2), { flag: 'wx' });
+        await writeNewFile(file, JSON.stringify({ schema: 'buggps.draft/v1', id: draftId, name: String(args.name ?? '').slice(0, 200), source: 'recorded', captureVersion, capturedChecks, baseUrl: args.url, steps, expectation, ...(also.length ? { also } : {}), ...(captureIssues.length ? { captureIssues } : {}), browser, expectedFrom, recordedAt: new Date().toISOString(), endedBy: how }, null, 2));
         const draft = relative(cwd, file).replace(/\\/g, '/');
         if (captureIssues.length) return { status: 'TEST_INVALID', draft, message: 'recording is incomplete and cannot be replayed faithfully', capture_issues: captureIssues, next: 'Review the capture issues and start a new recording. Controls need a unique accessible label or stable test id; supported Monaco input needs Select All followed by Paste. Unconfirmed recording events must be resolved before locking.' };
         if (!expectation) {

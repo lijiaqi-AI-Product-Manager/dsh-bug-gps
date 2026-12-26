@@ -7,6 +7,8 @@ import { existsSync } from 'node:fs';
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { evidenceDirectory, writeNewFile } from '../src/core/evidence-store.js';
+import { randomUUID } from 'node:crypto';
 import { launchBrowser } from '../src/core/browser.js';
 import { startRecording } from '../src/core/recorder.js';
 import { reproduce } from '../src/core/reproduce.js';
@@ -64,6 +66,9 @@ try {
     process.exitCode = result.status === 'VALID' ? 0 : 4;
   }
   else {
+    if (['record', 'minimize'].includes(cmd) && o.out !== undefined && (!o.out.trim() || existsSync(resolve(o.out)))) {
+      throw new TestDefinitionError('Choose an unused --out path. Existing files are preserved.');
+    }
     if (['lock', 'reproduce', 'minimize'].includes(cmd)) {
       const input = await loadCaseFile();
       preparedConfig = await readProjectConfig(resolve(o.repo));
@@ -91,6 +96,12 @@ try {
   }
   else if (err instanceof EnvBlockedError) { print(`ENV_BLOCKED: ${err.message}\nnext: ${err.hint}`, { status: 'ENV_BLOCKED', reason: err.message, hint: err.hint }); process.exitCode = 4; }
   else if (err instanceof TestDefinitionError) { print(`TEST_INVALID: ${err.message}`, { status: 'TEST_INVALID', reason: err.message }); process.exitCode = 3; }
+  else if (['ENOSPC', 'EACCES', 'EPERM', 'ENOTDIR', 'EISDIR', 'EROFS'].includes(err.code)) {
+    const reason = 'Cannot access local files (' + err.code + ').';
+    const hint = 'Check the project and output directories, permissions and free disk space.';
+    print('ENV_BLOCKED: ' + reason + ' ' + hint, { status: 'ENV_BLOCKED', reason, hint });
+    process.exitCode = 4;
+  }
   else throw err;
 } finally {
   await env?.browser.close().catch(() => {});
@@ -117,11 +128,11 @@ async function run() {
       console.error('Recording. Use the toolbar (bottom right) to set the expectation, then press stop.');
       const how = await rec.finished;
       const steps = await rec.stop();
-      const out = resolve(o.out ?? `.buggps/drafts/case-${Date.now()}.json`);
+      const out = o.out ? resolve(o.out) : join(await evidenceDirectory(resolve(o.repo), 'drafts', { create: true }), 'case-' + randomUUID() + '.json');
       const { expectation, also, browser, captureIssues, captureVersion, capturedChecks } = rec.result;
       const body = { schema: 'buggps.draft/v1', source: 'recorded', captureVersion, capturedChecks, baseUrl, steps, expectation, ...(also.length ? { also } : {}), ...(captureIssues.length ? { captureIssues } : {}), browser, expectedFrom: rec.result.expectedFrom, recordedAt: new Date().toISOString(), endedBy: how };
       await mkdir(dirname(out), { recursive: true });
-      await writeFile(out, JSON.stringify(body, null, 2));
+      await writeNewFile(out, JSON.stringify(body, null, 2));
       if (captureIssues.length) {
         print(`TEST_INVALID: recording is incomplete -> ${out}\n${captureIssues.map((issue) => issue.message).join('\n')}`, { status: 'TEST_INVALID', file: out, captureIssues });
         return 3;
@@ -142,7 +153,11 @@ async function run() {
       const red = await reproduce(env.browser, c, { baseUrl, runs: o.runs });
       if (red.status !== 'REPRODUCED') { print(`cannot minimize: ${red.status}`, red); return 1; }
       const m = await minimize(env.browser, c, { baseUrl, signature: red.signature, strategy: o.strategy, maxTrials: o['max-trials'] });
-      if (o.out) await writeFile(resolve(o.out), JSON.stringify({ ...m.testCase, minimizedFrom: o.case }, null, 2));
+      if (o.out) {
+        const output = resolve(o.out);
+        await mkdir(dirname(output), { recursive: true });
+        await writeNewFile(output, JSON.stringify({ ...m.testCase, minimizedFrom: o.case }, null, 2));
+      }
       print(`${m.status} confirmed=${m.confirmed} ${m.originalSteps} -> ${m.minimizedSteps} steps, ${m.stats.trials} trials, ${m.stats.durationMs}ms, model calls 0`, m);
       return m.confirmed ? 0 : 1;
     }

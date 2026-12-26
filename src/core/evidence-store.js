@@ -1,5 +1,7 @@
-import { lstat, mkdir, mkdtemp, rename, rmdir, unlink, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { constants } from 'node:fs';
+import { copyFile, link, lstat, mkdir, mkdtemp, open, readFile, rename, rmdir, unlink, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { validateCaseId } from './case-id.js';
 import { TestDefinitionError } from './errors.js';
 
@@ -55,5 +57,66 @@ export async function saveCasePair(repo, body, lock, signal) {
       }
       await rmdir(stage);
     }
+  }
+}
+
+export async function readEvidenceObject(file, { maxBytes = Infinity } = {}) {
+  const info = await lstat(file);
+  if (!info.isFile()) throw new TestDefinitionError('Evidence must be a regular file.');
+  if (info.size > maxBytes) throw new TestDefinitionError('Evidence exceeds the size limit for this view.');
+  let obj;
+  try { obj = JSON.parse(await readFile(file, 'utf8')); }
+  catch { throw new TestDefinitionError('Evidence must contain readable JSON.'); }
+  if (!obj || Array.isArray(obj) || typeof obj !== 'object') throw new TestDefinitionError('Evidence must contain a JSON object.');
+  return obj;
+}
+
+export async function readCasePair(repo, id) {
+  validateCaseId(id);
+  try {
+    const dir = join(await evidenceDirectory(repo, 'cases'), id);
+    if (!(await lstat(dir)).isDirectory()) throw new TestDefinitionError('A case must be a directory without links.');
+    const [body, lock] = await Promise.all(['case.json', 'lock.json'].map(name => readEvidenceObject(join(dir, name))));
+    return { body, lock };
+  } catch (err) {
+    if (err instanceof TestDefinitionError) throw err;
+    throw new TestDefinitionError('Cannot read the case. Check the repository, case id and file permissions.');
+  }
+}
+
+// Make the final name visible only once its bytes are ready on hard-link
+// filesystems. On removable media without hard links, preserve no-overwrite.
+export async function writeNewFile(file, data) {
+  const tmp = join(dirname(file), '.buggps-' + randomUUID() + '.tmp');
+  let owned = false;
+  try {
+    const handle = await open(tmp, 'wx', 0o600);
+    owned = true;
+    try { await handle.writeFile(data); }
+    finally { await handle.close(); }
+    try { await link(tmp, file); }
+    catch (err) {
+      if (!['ENOSYS', 'EPERM', 'EOPNOTSUPP', 'ENOTSUP'].includes(err.code)) throw err;
+      await copyFile(tmp, file, constants.COPYFILE_EXCL);
+    }
+  } catch (error) {
+    if (error.code === 'EEXIST') throw new TestDefinitionError('Output already exists. Choose a new file to preserve the previous evidence.');
+    throw error;
+  } finally {
+    if (owned) await unlink(tmp);
+  }
+}
+
+export async function saveRun(repo, record, patch) {
+  const id = validateCaseId(record.runId);
+  const dir = await evidenceDirectory(repo, 'runs', { create: true });
+  const data = JSON.stringify(record, null, 2);
+  const file = join(dir, id + '.json');
+  if (await exists(file)) throw new TestDefinitionError('Run already exists.');
+  if (patch !== undefined) await writeNewFile(join(dir, id + '.patch'), patch);
+  try { await writeNewFile(file, data); }
+  catch (err) {
+    if (patch !== undefined) await unlink(join(dir, id + '.patch'));
+    throw err;
   }
 }

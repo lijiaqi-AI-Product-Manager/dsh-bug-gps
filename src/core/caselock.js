@@ -12,8 +12,6 @@
 // BugGPS can only replay against whatever answers at the URL, so a pass is PASSED_UNBOUND,
 // never VERIFIED.
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import os from 'node:os';
 import { contractOf, reproduce, Status } from './reproduce.js';
 import { runTrial } from './replay.js';
@@ -22,7 +20,7 @@ import { DEFAULT_OBSERVE_MS, EVALUATOR_VERSION, hasPositiveCheck, validateCase }
 import { parseCommand, startDevServer } from './devserver.js';
 import { EnvBlockedError, TestDefinitionError } from './errors.js';
 import { httpUrl } from './step-input.js';
-import { saveCasePair } from './evidence-store.js';
+import { saveCasePair, readCasePair, saveRun } from './evidence-store.js';
 import { validateCaseId } from './case-id.js';
 import { withBaseline } from './baseline.js';
 import { canonicalJson, resolutionChanges } from './canonical.js';
@@ -74,7 +72,6 @@ export function hashCase(testCase) {
   return createHash('sha256').update(canonicalJson({ schema: CASE_SCHEMA, steps, minimizedSteps, expectation, also, observeMs, serve, match: match ?? 'strict', browser, ...(source === 'recorded' ? { source, captureVersion, capturedChecks, expectedFrom } : {}) })).digest('hex');
 }
 
-const casesDir = (repo) => join(repo, '.buggps', 'cases');
 
 function baselineTrialIssues(result) {
   const issues = [];
@@ -222,13 +219,7 @@ export async function commitLock(repoDir, prepared, { bound, signal } = {}) {
   return { status: Status.REPRODUCED, caseId: body.id, lock, red };
 }
 
-export async function loadCase(repoDir, id) {
-  validateCaseId(id);
-  const dir = join(casesDir(repoDir), id);
-  const body = JSON.parse(await readFile(join(dir, 'case.json'), 'utf8'));
-  const lock = JSON.parse(await readFile(join(dir, 'lock.json'), 'utf8'));
-  return { body, lock };
-}
+export const loadCase = readCasePair;
 
 /**
  * Runs the locked case on the current code. Only this function may say VERIFIED.
@@ -240,10 +231,10 @@ export async function verifyCase(browser, env, repoDir, id, { baseUrl, runs = 3,
   const serve = body.serve;
   const url = serve ? serve.url : baseUrl;
   const record = { schema: RUN_SCHEMA, runId, caseId: id, producer: 'dsh-bug-gps', evaluator: EVALUATOR_VERSION, lockSha256: hashLock(lock), baselineTree: lock.baselineTree, binding: serve ? { mode: 'managed', command: serve.command, url } : { mode: 'external', url }, observeMs: body.observeMs ?? DEFAULT_OBSERVE_MS, env: envFingerprint(env, url) };
+  let patch;
   const finish = async (verdict, extra = {}) => {
     Object.assign(record, { verdict, ...extra, finishedAt: new Date().toISOString() });
-    await mkdir(join(repoDir, '.buggps', 'runs'), { recursive: true });
-    await writeFile(join(repoDir, '.buggps', 'runs', `${runId}.json`), JSON.stringify(record, null, 2));
+    await saveRun(repoDir, record, patch);
     return record;
   };
 
@@ -331,10 +322,8 @@ export async function verifyCase(browser, env, repoDir, id, { baseUrl, runs = 3,
     default: verdict = Verdict[result.status] ?? Verdict.FLAKY;
   }
   if ([Verdict.VERIFIED, Verdict.PASSED_UNBOUND, Verdict.NEEDS_REVIEW].includes(verdict)) {
-    const patch = await diffTrees(repoDir, lock.baselineTree, bound.treeAfter);
+    patch = await diffTrees(repoDir, lock.baselineTree, bound.treeAfter);
     record.patch = { sha256: createHash('sha256').update(patch).digest('hex'), bytes: Buffer.byteLength(patch), stat: await diffStat(repoDir, lock.baselineTree, bound.treeAfter) };
-    await mkdir(join(repoDir, '.buggps', 'runs'), { recursive: true });
-    await writeFile(join(repoDir, '.buggps', 'runs', `${runId}.patch`), patch);
   }
   return finish(verdict);
 }
