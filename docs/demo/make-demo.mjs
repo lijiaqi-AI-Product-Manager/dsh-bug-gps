@@ -19,8 +19,8 @@ import { hashLock } from '../../src/core/caselock.js';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const OUT = join(ROOT, 'docs', 'media');
-const W = 960;
-const H = 600;
+const W = 1280;
+const H = 800;
 const frames = []; // { file, seconds }
 let frameDir;
 let server; let env;
@@ -60,7 +60,8 @@ const OVERLAY_CSS = `
 #__demo .tag{position:absolute;background:#e74c3c;color:#fff;font-size:14px;padding:3px 8px;border-radius:5px;white-space:nowrap}
 #__demo .tag.ok{background:#27ae60}
 #__demo .step{position:absolute;top:14px;right:16px;background:#2d6cdf;color:#fff;font-size:13px;padding:3px 9px;border-radius:12px}`;
-const PAGE_CSS = 'body{margin:14px 24px;zoom:1.15} h1{margin:4px 0} h2{margin:8px 0 4px}';
+// Reserve space for bilingual captions even on the final, toolbar-free frame.
+const PAGE_CSS = 'html body,html:has(#__buggps_toolbar) body{padding:0 446px 0 30px}main{padding-top:32px}#shop-view{gap:30px}.product{padding:14px 0}.basket{padding:22px}';
 const CURSOR = '<svg class="cur" viewBox="0 0 22 22"><path d="M2 1l16 9-7 2-3 7z" fill="#fff" stroke="#111" stroke-width="1.6" stroke-linejoin="round"/></svg>';
 
 async function boxOf(locator) {
@@ -212,7 +213,7 @@ await card(`<div class="top">③ 修复 → 验证 Fix → verify<small>第一�
   <div class="foot">原场景仍未满足预期 · The recorded scenario still fails</div>`, 4.4);
 
 // ---------- scene 4: the real fix ----------
-await writeFile(appJs, src.replace(/\/\/ SEEDED BUG 1: should call recompute\(\);[^\n]*\n\s*renderCart\(\);/, '      recompute();'));
+await writeFile(appJs, src.replace(/\/\/ SEEDED BUG 1: should call recompute\(\);[^\n]*\n\s*renderCart\(\);/, 'recompute();'));
 const ok = await tool('buggps_verify').execute({ case_id: 'coupon' }, exec());
 if (ok.status !== 'VERIFIED') throw new Error(`verify: ${JSON.stringify(ok)}`);
 await card(`<div class="top">④ 再修 → 验证 Fix again → verify<small>完整录制 3 次通过观察窗口采样，独立基线对照重新出现原失败</small></div>
@@ -238,7 +239,7 @@ await card(`<div class="hero"><p style="font-size:26px;font-weight:600">也会�
   <p>· 删掉功能让报错消失 → <code>NEEDS_REVIEW</code></p>
   <p>· 异常推迟到观察窗口内 → <code>STILL_FAILING</code></p>
   <p>· 禁用触发按钮 → <code>NEEDS_REVIEW</code></p>
-  <p style="margin-top:28px;font-size:18px"><code>dsh plugin --profile &lt;profile&gt; add &lt;path-to-dsh-bug-gps&gt;</code></p>
+  <p style="margin-top:28px;font-size:20px"><code>buggps demo cart --run --lang zh-CN</code></p>
 </div>`, 4.2);
 
 await dispose();

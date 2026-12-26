@@ -4,8 +4,8 @@
   "scope": "recording and expectation setup only; no repair or verification result",
   "sourceHashKind": "sha256 of UTF-8 source with LF line endings",
   "producer": "docs/demo/capture-toolbar.mjs",
-  "producerSha256": "8eec8d40afcf71612cf5da44e83004939bd0cd212e77135262dc58b876bd859f",
-  "browserVersion": "156.0.4314.58",
+  "producerSha256": "987ffaf7316905a40f9965c8af66dee5cc5138042b7923f20bc106e9e27cbd90",
+  "browserVersion": "159.0.4402.72",
   "platform": "win32",
   "captures": [
     {
@@ -15,7 +15,7 @@
         "width": 375,
         "height": 812
       },
-      "sha256": "ba5b521fa6a0a1693ab54cc38272f9e9b4515183d98f42d4335806157348b07e"
+      "sha256": "1f249027eef5014278534491b4d4ccec59d2c77236908ffc9d820aed0f05a495"
     },
     {
       "file": "en.png",
@@ -24,17 +24,25 @@
         "width": 375,
         "height": 812
       },
-      "sha256": "de1ae68e2f503ca70e0408cf9b213c3c87498825ff756c83801d9848b031422c"
+      "sha256": "01cdf9dba5b338c95739d82b26feee238f91a24eade23909313294351f726001"
     }
   ],
   "sources": [
     {
       "path": "src/core/recorder.js",
-      "sha256": "7b4c6292fe03529c777fb48446a9bc05b5429292e3e17805c30f91d9c391938b"
+      "sha256": "b22183e6d373067f47da84c3ad2230a35e8936af448c425e9524c37cfad550a4"
     },
     {
       "path": "src/core/recording-toolbar.js",
-      "sha256": "9ff82117ea42951e3a2c035fce04870be3828b99a87aa697efbf2c3c68e3fbd0"
+      "sha256": "5379d8f6a6b809788d3c6b6816fa8d46beb6b9d5947079233a5ffe25afb40875"
+    },
+    {
+      "path": "examples/cart-shop/app.js",
+      "sha256": "fa9e63b847c7246f095c3255dc729db4bccd32a8345950173421aa5ec9cc7aed"
+    },
+    {
+      "path": "examples/cart-shop/index.html",
+      "sha256": "a76b4eacac0fa87481c4d5474e80bdb30d4f3f3b252571deda133d079350a1ca"
     }
   ]
 }
