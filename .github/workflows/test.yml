@@ -2,6 +2,8 @@ name: Tests
 
 on:
   pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
@@ -27,7 +29,7 @@ jobs:
 
   windows:
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -38,14 +40,21 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run check:distribution
+      - run: npm run check:media
+      - run: npm run check:guides
       - run: node --test --test-concurrency=1 --test-timeout=120000 "test/*.test.js"
       - run: npm run test:package
 
   host-rc5:
+    name: DSH ${{ matrix.fixture }}
+    strategy:
+      fail-fast: false
+      matrix:
+        fixture: [host-rc5, host-0304]
     runs-on: windows-latest
     timeout-minutes: 25
     env:
-      BUGGPS_DSH_DIR: ${{ github.workspace }}/test/fixtures/host-rc5
+      BUGGPS_DSH_DIR: ${{ github.workspace }}/test/fixtures/${{ matrix.fixture }}
       BUGGPS_E2E_TARBALL: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -57,9 +66,9 @@ jobs:
           cache: npm
           cache-dependency-path: |
             package-lock.json
-            test/fixtures/host-rc5/package-lock.json
+            test/fixtures/${{ matrix.fixture }}/package-lock.json
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: npm ci --prefix test/fixtures/host-rc5 --ignore-scripts --no-audit --no-fund
+      - run: npm ci --prefix test/fixtures/${{ matrix.fixture }} --ignore-scripts --no-audit --no-fund
       - name: Audit development and host dependencies
         shell: pwsh
         run: |
@@ -67,7 +76,7 @@ jobs:
             $auditFile = Join-Path $env:RUNNER_TEMP "$scope-audit.json"
             $errorFile = Join-Path $env:RUNNER_TEMP "$scope-audit.stderr.log"
             if ($scope -eq 'host') {
-              npm audit --prefix test/fixtures/host-rc5 --omit=dev --json --fetch-retries=1 --fetch-timeout=30000 --registry=https://registry.npmjs.org 1> $auditFile 2> $errorFile
+              npm audit --prefix test/fixtures/${{ matrix.fixture }} --omit=dev --json --fetch-retries=1 --fetch-timeout=30000 --registry=https://registry.npmjs.org 1> $auditFile 2> $errorFile
             } else {
               npm audit --json --fetch-retries=1 --fetch-timeout=30000 --registry=https://registry.npmjs.org 1> $auditFile 2> $errorFile
             }

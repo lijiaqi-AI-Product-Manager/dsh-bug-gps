@@ -2,49 +2,165 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Cart Shop (BugGPS seeded example)</title>
   <style>
-    body { font-family: system-ui, sans-serif; margin: 24px; }
-    body.dark { background: #111; color: #eee; }
-    nav a { margin-right: 12px; }
-    .product { display: flex; gap: 8px; align-items: center; margin: 4px 0; }
-    #cart li { margin: 4px 0; }
+    * { box-sizing: border-box }
+    [hidden] { display: none !important }
+    body {
+      --paper: #fcfaf4; --ink: #183e31; --sub: #52645c; --line: #ced7cc; --pane: #f0f3e8;
+      --field: #fffefa; --action: #1a563d; --on: white; --warm: #994728; --focus: #ce511c;
+      margin: 0; padding: 0 clamp(16px,4vw,64px) 40px; color: var(--ink); background: var(--paper);
+      font: 16px/1.5 system-ui, sans-serif; font-variant-numeric: tabular-nums; accent-color: var(--action);
+    }
+    body.dark {
+      --paper: #10271f; --ink: #f5f5db; --sub: #bdcbbb; --line: #496456; --pane: #1a362b;
+      --field: #142a20; --action: #c8e5a3; --on: #132b21; --warm: #ffba8f; --focus: #ffb179;
+      color-scheme: dark;
+    }
+    header, main { max-width: 1110px; margin: auto }
+    header, nav, .theme, .brand, .price, .product, #cart li { display: flex; align-items: center }
+    header, .price, #cart li { justify-content: space-between; gap: 12px }
+    header { border-bottom: 1px solid var(--line); padding-block: 16px; flex-wrap: wrap }
+    .brand { gap: 8px; font-size: 20px; font-weight: 750; letter-spacing: -.5px }
+    .brand svg { color: var(--warm); width: 34px; height: 34px }
+    nav { gap: clamp(10px, 2vw, 30px); font-weight: 600 }
+    nav a, .theme { min-height: 44px; display: inline-flex; justify-content: center; align-items: center }
+    a { color: inherit; min-width: 44px; text-decoration: none }
+    a:is([aria-current],:hover) { text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px }
+    .theme { gap: 8px; cursor: pointer; font-size: 14px }
+    #dark { margin: 0; width: 18px; height: 18px }
+    #shop-view { display: grid; grid-template-columns: minmax(0,1fr) minmax(340px,40%); gap: clamp(26px,6vw,88px); align-items: start }
+    main { padding-top: clamp(24px,5vw,64px) }
+    .label { margin: 0; letter-spacing: .12em; text-transform: uppercase; font-size: 12px; font-weight: 750; color: var(--warm) }
+    h1, h2 { font-family: Georgia, serif; font-weight: 500; letter-spacing: -.04em; line-height: 1.08 }
+    h1 { font-size: clamp(44px,5.4vw,70px); margin: 6px 0 26px }
+    h2 { font-size: 40px; margin: 0 0 20px }
+    .filters, .coupon { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: 10px }
+    label { min-width: 0; color: var(--sub); font-size: 14px; font-weight: 600 }
+    button, select, input:not([type=checkbox]) {
+      min-height: 46px; min-width: 0; padding: 9px 14px; border-radius: 9px; font: 500 16px/1.35 system-ui, sans-serif;
+      background: var(--field); border: 1px solid var(--line); color: var(--ink);
+    }
+    input:not([type=checkbox]), select { display: block; width: 100%; margin-top: 6px }
+    select { min-width: 110px }
+    button, select, summary { cursor: pointer }
+    button { font-weight: 650; background: var(--action); color: var(--on); border-color: transparent }
+    button:hover { filter: brightness(1.16); text-decoration: underline; text-underline-offset: 3px }
+    :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px }
+    #products { margin-top: 16px }
+    .product { gap: 16px; padding: 18px 0; border-bottom: 1px solid var(--line) }
+    .product > span { flex: 1; color: var(--sub); font-size: 15px }
+    .product strong { display: block; font-weight: 650; font-size: 21px; color: var(--ink) }
+    .product svg { width: clamp(65px,6.8vw,95px); aspect-ratio: 1; border-radius: 50%; background: #f5ead4 }
+    .product button { min-width: 132px }
+    #result, #discount, details, .guide, #empty { color: var(--sub); font-size: 15px }
+    #result:empty { margin: 0 }
+    .basket { min-width: 0; padding: clamp(18px,2.5vw,34px); background: var(--pane); border-radius: 20px }
+    #cart { list-style: none; padding: 0; margin: 0 }
+    #cart li { padding: 2px 0; border-bottom: 1px solid var(--line); font-weight: 600 }
+    #cart button { padding: 6px 2px; color: var(--warm); background: transparent; font-size: 14px }
+    .coupon { margin-top: 20px }
+    #discount { margin: 7px 0 22px }
+    .price { margin-block: 12px }
+    .total { border-top: 1px solid var(--line); padding-top: 12px; font-size: 22px; font-weight: 650 }
+    #total { font-size: 30px; letter-spacing: -.04em }
+    summary { padding: 12px 0; min-height: 48px; font-weight: 600 }
+    details p { margin-block: 0 }
+    .guide { max-width: 60ch; margin-block: 20px }
+    @media (min-width: 800px) { html:has(#__buggps_toolbar) body { padding-right: 400px; padding-left: 24px } }
+    @media (max-width: 1199px) { html:has(#__buggps_toolbar) #shop-view { grid-template-columns: minmax(0,1fr) } }
+    @media (max-width: 850px) { #shop-view { grid-template-columns: minmax(0,1fr) } }
+    @media (max-width: 799px) { html:has(#__buggps_toolbar) body { padding-bottom: min(75dvh,600px) } }
+    @media (max-width: 540px) {
+      header { gap: 6px; padding: 12px 0 4px }
+      nav { flex-basis: 100%; gap: 16px }
+      .theme { margin-left: auto }
+      .product { gap: 9px; padding: 12px 0 }
+      .product button { min-width: 112px }
+      button, select, input:not([type=checkbox]) { padding-inline: 9px; font-size: 15px }
+      .product strong { font-size: 18px }
+      .product svg { width: 55px }
+      .basket { padding: 16px }
+      #cart li { gap: 6px }
+      h1 { margin-bottom: 14px }
+    }
   </style>
 </head>
 <body>
-  <!-- SEEDED EXAMPLE: this app contains deliberately planted bugs for BugGPS demos and tests. -->
-  <nav>
-    <a href="#/shop">Shop</a>
-    <a href="#/about">About</a>
-    <label><input type="checkbox" id="dark"> Dark mode</label>
-  </nav>
-
-  <section id="shop-view">
-    <h1>Shop</h1>
-    <label>Search <input id="search" type="search"></label>
-    <label>Sort
-      <select id="sort">
-        <option value="name">Name</option>
-        <option value="price">Price</option>
-      </select>
-    </label>
-    <div id="products"></div>
-
-    <h2>Cart</h2>
-    <ul id="cart"></ul>
-    <label>Coupon <input id="coupon" type="text"></label>
-    <button id="apply-coupon">Apply coupon</button>
-    <p>Subtotal: <span data-testid="subtotal" id="subtotal">$0.00</span></p>
-    <p>Total: <span data-testid="total" id="total">$0.00</span></p>
-    <details><summary>Shipping info</summary><p>Free shipping over $50.</p></details>
-  </section>
-
-  <section id="about-view" hidden>
-    <h1>About</h1>
-    <button id="changelog-btn">Show changelog</button>
-    <div id="changelog"></div>
-  </section>
-
+  <!-- Original vector illustrations stay local with the seeded example. -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="fruit-apple" viewBox="0 0 100 100">
+      <path fill="#d84931" d="M50 33C19 18 9 50 27 76Q35 89 49 82Q65 91 75 74C92 40 75 20 50 33Z"/>
+      <path fill="#28603e" d="M49 29Q48 8 73 13Q69 29 49 29Z"/>
+      <path d="M49 36Q49 25 41 17" stroke="#5d371f" stroke-width="4" fill="none" stroke-linecap="round"/>
+      <path d="M30 54Q29 47 35 42" fill="none" stroke-linecap="round" stroke-width="5" stroke="#ffa787"/>
+    </symbol>
+    <symbol id="fruit-banana" viewBox="0 0 100 100">
+      <path fill="#e4a326" d="M26 65Q64 67 67 25L72 16L79 20Q75 24 77 34C79 73 60 89 23 76Z"/>
+      <path fill="#f4c934" d="M16 53Q61 67 59 25L57 17L65 16L67 25Q77 83 17 63Z"/>
+      <path d="M57 18L65 17M15 54L17 62M73 15L79 18" stroke="#674b2f" stroke-width="5"/>
+      <path d="M30 62Q51 67 60 49" stroke="#ffef9c" stroke-width="3" fill="none" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="fruit-cherry" viewBox="0 0 100 100">
+      <path fill="none" stroke="#426137" stroke-width="3" d="M29 62Q50 38 51 19Q68 38 66 60"/>
+      <path fill="#29613f" d="M52 21Q30 9 20 30Q39 35 52 21Z"/>
+      <circle cx="32" cy="66" r="17" fill="#ae2339"/><circle cx="66" cy="61" r="18" fill="#ce3140"/>
+      <path d="M23 65Q23 59 29 58M57 60Q57 54 63 53" fill="none" stroke="#ffa491" stroke-width="4" stroke-linecap="round"/>
+    </symbol>
+  </svg>
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 36 36" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 15h30l-4 15H7zM9 15l7-10m11 10L20 5M13 20l1 5m9-5-1 5"/>
+      </svg>
+      Cart Shop
+    </div>
+    <nav>
+      <a href="#/shop">Shop</a>
+      <a href="#/about">About</a>
+      <label class="theme"><input type="checkbox" id="dark"> Dark mode</label>
+    </nav>
+  </header>
+  <main>
+    <section id="shop-view">
+      <div>
+        <p class="label">BugGPS seeded example</p>
+        <h1>Shop</h1>
+        <div class="filters">
+          <label>Search <input id="search" type="search" placeholder="Find a fruit"></label>
+          <label>Sort
+            <select id="sort">
+              <option value="name">Name</option>
+              <option value="price">Price</option>
+            </select>
+          </label>
+        </div>
+        <div id="products"></div>
+        <p id="result" role="status"></p>
+        <p class="guide">Try the coupon bug. Add Apple and Banana, apply SAVE10 and remove Apple. A 10% discount on $20 should leave $18.</p>
+      </div>
+      <div class="basket">
+        <h2>Cart</h2>
+        <p id="empty">Your cart is empty. Add a fruit to get started.</p>
+        <ul id="cart"></ul>
+        <div class="coupon">
+          <label>Coupon <input id="coupon" type="text" autocomplete="off" placeholder="SAVE10"></label>
+          <button id="apply-coupon">Apply coupon</button>
+        </div>
+        <p id="discount" role="status">Use SAVE10 for 10% off.</p>
+        <p class="price">Subtotal <span data-testid="subtotal" id="subtotal">$0.00</span></p>
+        <p class="price total">Total <span data-testid="total" aria-live="polite" id="total">$0.00</span></p>
+        <details><summary>Shipping info</summary><p>Free shipping over $50.</p></details>
+      </div>
+    </section>
+    <section id="about-view" hidden>
+      <h1>About</h1>
+      <p class="guide">This local BugGPS demo contains deliberately planted bugs. No orders are placed.</p>
+      <button id="changelog-btn">Show changelog</button>
+      <div id="changelog" role="status"></div>
+    </section>
+  </main>
   <script src="app.js"></script>
 </body>
 </html>

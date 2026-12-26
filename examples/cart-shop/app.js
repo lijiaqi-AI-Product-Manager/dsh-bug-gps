@@ -25,10 +25,11 @@ function renderProducts() {
   const list = PRODUCTS.filter((p) => p.name.toLowerCase().includes(q));
   list.sort((a, b) => ($('#sort').value === 'price' ? a.price - b.price : a.name.localeCompare(b.name)));
   $('#products').innerHTML = '';
+  $('#result').textContent = list.length ? '' : 'No matches. Clear the search to see all fruit.';
   for (const p of list) {
     const row = document.createElement('div');
     row.className = 'product';
-    row.innerHTML = `<span>${p.name} ${money(p.price)}</span>`;
+    row.innerHTML = `<svg aria-hidden="true" viewBox="0 0 100 100"><use href="#fruit-${p.id}"/></svg><span><strong>${p.name}</strong> ${money(p.price)}</span>`;
     const btn = document.createElement('button');
     btn.textContent = `Add ${p.name}`;
     btn.onclick = () => { state.cart.set(p.id, (state.cart.get(p.id) || 0) + 1); recompute(); };
@@ -44,6 +45,7 @@ function recompute() {
 
 function renderCart() {
   $('#cart').innerHTML = '';
+  $('#empty').hidden = state.cart.size !== 0;
   for (const [id, qty] of state.cart) {
     const p = PRODUCTS.find((x) => x.id === id);
     const li = document.createElement('li');
@@ -67,6 +69,7 @@ function renderCart() {
 
 $('#apply-coupon').onclick = () => {
   state.coupon = $('#coupon').value.trim().toUpperCase() === 'SAVE10' ? 'SAVE10' : null;
+  $('#discount').textContent = state.coupon ? 'SAVE10 applied. 10% off.' : 'Invalid coupon. Try SAVE10.';
   recompute();
 };
 $('#search').oninput = renderProducts;
@@ -91,6 +94,10 @@ function route() {
   const about = location.hash === '#/about';
   $('#shop-view').hidden = about;
   $('#about-view').hidden = !about;
+  for (const link of document.querySelectorAll('nav a')) {
+    if (link.hash === (about ? '#/about' : '#/shop')) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
 }
 window.addEventListener('hashchange', route);
 route();

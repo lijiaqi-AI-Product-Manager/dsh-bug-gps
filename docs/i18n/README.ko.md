@@ -1,63 +1,63 @@
 ![BugGPS · Record the bug. Verify the fix. · 录下问题，按原预期复核修复。](../media/buggps-hero.webp)
 
-[![GitHub release](https://img.shields.io/github/v/release/lijiaqi-AI-Product-Manager/dsh-bug-gps?color=24bfa5)](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/releases/latest) [![npm version](https://img.shields.io/npm/v/dsh-bug-gps?logo=npm&color=24bfa5)](https://www.npmjs.com/package/dsh-bug-gps) [![CI](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/actions/workflows/test.yml/badge.svg?event=pull_request)](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/actions/workflows/test.yml) [![CLI Node 20 or newer](https://img.shields.io/badge/CLI_Node-%E2%89%A520-43853d?logo=node.js)](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/blob/main/docs/installation.md) [![DSH 0.2.1-rc.5](https://img.shields.io/badge/DSH-0.2.1--rc.5-0d9488)](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/blob/main/docs/host-compatibility.md) [![MIT license](https://img.shields.io/github/license/lijiaqi-AI-Product-Manager/dsh-bug-gps?color=3b82f6)](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/blob/main/LICENSE)
+[![GitHub release](https://img.shields.io/github/v/release/lijiaqi-AI-Product-Manager/dsh-bug-gps?color=24bfa5)](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/releases/latest) [![npm version](https://img.shields.io/npm/v/dsh-bug-gps?logo=npm&color=24bfa5)](https://www.npmjs.com/package/dsh-bug-gps) [![CI](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/actions/workflows/test.yml/badge.svg?event=pull_request)](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/actions/workflows/test.yml) [![CLI Node 20 or newer](https://img.shields.io/badge/CLI_Node-%E2%89%A520-43853d?logo=node.js)](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/blob/main/docs/installation.md) [![DSH host matrix](https://img.shields.io/badge/DSH-2_tested_hosts-0d9488)](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/blob/main/docs/host-compatibility.md) [![MIT license](https://img.shields.io/github/license/lijiaqi-AI-Product-Manager/dsh-bug-gps?color=3b82f6)](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/blob/main/LICENSE)
 
-[安装 / Install](../installation.md) · [演示 / Demo](../media/buggps-demo.gif) · [运行依据 / Evidence](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/issues/4)
+[安装 / Install](../installation.md) · [演示 / Demo](../media/buggps-demo.gif) · [보고서 예시](../media/verification.en.html)
 
 # BugGPS · dsh-bug-gps
 
 [简体中文](../../README.md) · [English](README.en.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md)
 
-![BugGPS 流程示意 / Workflow illustration: Record → Lock → Fix → Replay → Original-code control.](../media/buggps-workflow.webp)
-
 **문제를 기록하고, 처음 정한 기대대로 고쳐졌는지 확인하세요.**
 
-BugGPS는 DeepSeek Harness(DSH) 플러그인입니다. 이미 발견한 브라우저 문제의 동작과 기대 결과를 기록하고 반복 가능한 실패를 고정합니다. 수정 후에도 같은 검사와 독립된 기준 코드로 결과를 확인합니다.
+BugGPS는 명령줄과 DeepSeek Harness에서 사용할 수 있습니다. 브라우저 동작과 기대 결과를 기록하고 수정한 코드와 원래 코드를 각각 실행해 확인합니다.
 
-> npm에 공개된 **1.0.0**을 설치합니다. 확인한 환경은 Windows의 DSH **0.2.1-rc.5**, `headless` / `web`입니다. 고정 Git 및 Release 설치 방법은 [설치 안내](../installation.md)를 참고하세요.
+## 내장 예제 실행
 
-```bash
-dsh plugin --profile web add dsh-bug-gps@1.0.0
-dsh --profile web --dump-config
+Node.js 20 이상, Git, Edge 또는 Chrome을 설치하고 빈 폴더에서 시작하세요. CLI만 사용할 때는 DSH가 필요 없습니다.
+
+```sh
+npm install --ignore-scripts https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/releases/download/v2.0.0/dsh-bug-gps-2.0.0.tgz
+npx --no-install buggps demo cart --run --lang en
+npx --no-install buggps status --repo cart --id coupon --require-verified
 ```
 
-예시는 `web`입니다. 헤드리스 환경에서는 두 명령 모두 `headless`로 바꾸세요. 설정 레이어를 확인하고 해당 인스턴스를 재시작한 다음, 대상 Git 프로젝트에서 `buggps_status`를 호출하세요. 데스크톱은 별도 검증이 필요합니다.
+이 예제는 합계가 18달러여야 하는데 17달러로 표시되는 문제를 재현합니다. 새 Git 저장소에 미리 준비한 수정을 적용하고 원본을 다시 실행합니다. `cart/.buggps/reports/coupon.html`을 오프라인으로 열 수 있습니다. `cart`가 이미 있으면 다른 이름을 사용하세요.
 
-[설치 및 제거(중국어·영어)](../installation.md) · [과거 검증 기록(고정 소스)](../verification/1.0.0/README.md). 각 기록은 해당 소스와 범위를 명시하며, 현재 검증 상태는 배포 체크리스트에서 확인합니다.
-
-업그레이드 후에는 이전 브라우저 기록을 다시 만드세요. 잠글 때 기록한 텍스트, 입력값과 표시 상태를 확인합니다. 프레임이나 다른 탭의 작업이 있으면 미완료 기록으로 처리합니다.
+[보고서 예시 (HTML)](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/raw/refs/heads/main/docs/media/verification.en.html) · [PNG](../media/verification.en.png) · [MP4](../media/buggps-demo.mp4) · [JSON](../media/demo-run.json)
 
 ![BugGPS](../media/buggps-demo.gif)
 
 데모는 의도적으로 결함을 넣은 예제를 스크립트로 조작하고 준비된 변경을 적용합니다. 화면과 도구 출력은 실제 실행 결과지만 주요 프레임을 편집했으므로 영상 길이는 작업 시간이 아닙니다. 결과 카드, 커서와 자막은 연출용 표시입니다.
 
-## 내장 예제 실행
+`inspect`는 앱을 실행하지 않고 입력을 검사합니다. `report`는 실행 기록을 보여 줍니다. `status --require-verified`는 현재 코드도 확인하고 근거가 부족하면 오류를 반환합니다.
 
-Node.js ≥20, Git, 설치된 Microsoft Edge 또는 Google Chrome이 필요합니다. 기록된 Windows 검증은 Node 24.22.0과 Edge 156을 사용했습니다. 모든 브라우저와 운영체제의 지원을 뜻하지는 않습니다.
-
-```bash
-git clone https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps.git
-cd dsh-bug-gps
-git checkout --detach c48aa094b6b32731d517fb0026cceccdae60e117
-npm ci
-node bin/buggps.js demo ../buggps-demo
-node bin/buggps.js doctor --repo ../buggps-demo
+```sh
+npx --no-install buggps doctor --standalone --repo cart
+npx --no-install buggps inspect --repo cart --case cart/coupon.json
+npx --no-install buggps report --repo cart --id coupon --out report.html --lang en
 ```
 
-`demo`는 별도 Git 저장소를 만들고 다음 단계를 출력합니다. 개발 서버를 시작하고 DSH에서 프로젝트를 연 뒤 문제와 기대 결과를 기록하세요. `doctor`는 실행 환경, 브라우저, 명령, 설정과 포트를 확인합니다. 기존 초안은 다시 녹화하지 않고 고정할 수 있습니다.
+**1.x → 2.0.0** · `buggps.oracle/v12`
+
+이전 기록은 보존하고 원래 코드에서 실패를 재현한 후 새 ID로 검증 조건을 고정하세요. 업그레이드 후에는 이전 브라우저 기록을 다시 만드세요. 잠글 때 기록한 텍스트, 입력값과 표시 상태를 확인합니다. 프레임이나 다른 탭의 작업이 있으면 미완료 기록으로 처리합니다.
 
 ## DSH에서 플러그인 로드
 
+Windows에서 실제 DSH 호스트를 헤드리스로 실행하고 스크립트로 모델 응답을 제공해 확인했습니다. [DSH 0.2.1-rc.5 / 0.3.0-rc.4](../host-compatibility.md) · [2.0.0](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/releases/tag/v2.0.0) · [CLI / DSH](../installation.md)
+
 `dsh plugin`으로 로드하려면 PATH에 **pnpm ≥10**도 필요합니다.
 
-```bash
-dsh plugin --profile PROFILE add "/absolute/path/to/dsh-bug-gps"
+```sh
+dsh plugin --profile PROFILE add "/absolute/path/dsh-bug-gps-2.0.0.tgz"
 dsh --profile PROFILE --dump-config
 ```
 
-`PROFILE`을 실제 사용하는 프로필로, 경로를 소스의 절대 경로로 바꾸세요. 해당 DSH 인스턴스를 다시 시작하고 대상 프로젝트에서 `buggps_status`를 호출하세요. 설정 항목이 존재하는 것만으로 도구가 로드되었다고 볼 수 없습니다.
+`PROFILE`을 실제 사용하는 프로필로, 경로를 다운로드한 파일의 절대 경로로 바꾸세요. 해당 DSH 인스턴스를 다시 시작하고 대상 프로젝트에서 `buggps_status`를 호출하세요. 설정 항목이 존재하는 것만으로 도구가 로드되었다고 볼 수 없습니다.
 
 데스크톱과 CLI는 서로 다른 프로필을 사용할 수 있습니다. `web`에 설치한 결과는 데스크톱 설치를 확인해 주지 않습니다. 데스크톱에 포함된 DSH 버전과 실제 프로필을 확인한 후 앱의 플러그인 관리 기능을 사용하세요. 공식 rc.5 CLI 흐름은 검증했지만 데스크톱 설치 경로의 별도 검증은 아직 완료되지 않았습니다.
+
+![BugGPS 流程示意 / Workflow illustration: Record → Lock → Fix → Replay → Original-code control.](../media/buggps-workflow.webp)
 
 ## 작동 흐름
 

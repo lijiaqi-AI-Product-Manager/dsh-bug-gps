@@ -449,3 +449,36 @@ test('an old page registration cannot retire preferences on the next page', { ti
     env.browser.newContext = originalNewContext;
   }
 });
+
+test('a collapsed picker can move off a fixed bottom action at 320px without recording the move', async t => {
+  const { rec, page, ui } = await begin(t);
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.locator('#add').evaluate(button => { button.style.cssText = 'position:fixed;right:18px;bottom:18px;width:52px;height:44px'; });
+  await ui.getByRole('button', { name: '应可见', exact: true }).click();
+  const move = ui.getByRole('button', { name: '移动到其他角落', exact: true });
+  await move.click();
+  assert.equal((await ui.boundingBox()).y, 12);
+  assert.equal(await ui.locator('section').evaluate(el => el.scrollWidth <= el.clientWidth), true);
+  await page.locator('#add').click();
+  await ui.getByText('已设置 1 项预期', { exact: true }).waitFor();
+  assert.equal(await page.locator('#total').innerText(), '0');
+  assert.equal(rec.result.expectation.kind, 'visible');
+  assert.equal((await rec.stop()).filter(s => !['goto', 'viewport'].includes(s.action)).length, 0);
+});
+
+test('a failed acknowledgement offers an explicit incomplete draft even after a positive check', async t => {
+  const { rec, page, ui } = await begin(t);
+  await ui.getByRole('button', { name: '应可见', exact: true }).click();
+  await page.locator('#total').click();
+  await ui.getByText('已设置 1 项预期', { exact: true }).waitFor();
+  await page.evaluate(() => { window.__buggpsFlushRecording = async () => { throw new Error('connection unavailable'); }; });
+  await ui.locator('#collapse').click();
+  await ui.locator('#finish-mini').click();
+  const incomplete = ui.getByRole('button', { name: '保留未完成记录并结束', exact: true });
+  await incomplete.waitFor();
+  assert.equal(await ui.locator('#finish').isEnabled(), true);
+  await incomplete.click();
+  assert.equal(await rec.finished, 'stop');
+  assert.equal(rec.result.captureIssues.at(-1).code, 'recording-connection');
+  assert.equal(rec.result.expectation.kind, 'visible');
+});

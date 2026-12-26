@@ -3,15 +3,20 @@
 // nothing here imports DSH packages. Every verdict comes from the core, never from the model.
 import { realpathSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
+import { evidenceDirectory, writeNewFile } from '../core/evidence-store.js';
 import { isAbsolute, join, relative, resolve } from 'node:path';
+import { checkReplayInputs } from '../core/secrets.js';
+import { originLabel, reachable } from '../core/probe.js';
+import { httpUrl } from '../core/step-input.js';
+import { validateCaseId } from '../core/case-id.js';
 import { launchBrowser } from '../core/browser.js';
 import { startRecording } from '../core/recorder.js';
 import { reproduce, Status } from '../core/reproduce.js';
 import { minimize } from '../core/minimize.js';
-import { hashCase, hashLock, loadCase, lockCase, normalizeServe, RUN_SCHEMA, verifyCase, Verdict, warmupPage, withManagedServer } from '../core/caselock.js';
-import { DEFAULT_OBSERVE_MS, EVALUATOR_VERSION, hasPositiveCheck, validateCase } from '../core/oracle.js';
-import { snapshotTree } from '../core/snapshot.js';
+import { hashCase, hashLock, loadCase, prepareLock, commitLock, normalizeServe, verifyCase, Verdict, warmupPage, withManagedServer } from '../core/caselock.js';
+import { DEFAULT_OBSERVE_MS, hasPositiveCheck, validateCase } from '../core/oracle.js';
+import { projectStatus } from '../core/status.js';
 import { EnvBlockedError, TestDefinitionError } from '../core/errors.js';
 import { expectationLabel, stepLabel } from '../core/describe.js';
 import { CONFIG_FILE, readProjectConfig as readConfig, applyProjectConfig } from '../core/config.js';
@@ -27,29 +32,6 @@ const OUTPUT = {
 // Tool values must be lossless JSON (no undefined).
 const json = (v) => JSON.parse(JSON.stringify(v));
 
-const runVerdicts = new Set(Object.values(Verdict));
-function completedRunTime(record) {
-  if (!record || Array.isArray(record) || record.schema !== RUN_SCHEMA
-    || typeof record.caseId !== 'string' || !runVerdicts.has(record.verdict)
-    || typeof record.finishedAt !== 'string') return null;
-  const time = Date.parse(record.finishedAt);
-  return Number.isFinite(time) ? time : null;
-}
-
-function notCurrentReasons(record, body, lock, tree) {
-  const reasons = [];
-  const boundTree = record.treeAfter ?? (record.verdict === Verdict.NO_CODE_CHANGE ? record.treeBefore : null);
-  if (!tree) reasons.push('current-code-unavailable');
-  else if (!boundTree) reasons.push('code-unbound');
-  else if (boundTree !== tree) reasons.push('code-changed');
-  if (record.caseSha256 !== hashCase(body)) reasons.push('case-changed');
-  if (record.lockSha256 !== hashLock(lock)) reasons.push('lock-changed');
-  if (record.evaluator !== EVALUATOR_VERSION || lock.red?.evaluator !== EVALUATOR_VERSION) reasons.push('evaluator-changed');
-  return reasons;
-}
-
-export { CONFIG_FILE } from '../core/config.js';
-
 const NEXT = {
   [Verdict.VERIFIED]: 'Fix verified: on a server BugGPS started from the current working tree, the user\'s full recording met every recorded check in every run, and the patch is the diff from the locked baseline to exactly that tree. Report it citing run_record and patch_file. Scope: this recorded scenario only.',
   [Verdict.PASSED_UNBOUND]: 'The scenario passes at the given URL, but BugGPS did not start that server, so nothing proves it runs this patch. Do not call the bug fixed. To get a verdict, the case needs a serve command (buggps.config.json or buggps_lock serve=...); ask the user to lock it again with one.',
@@ -57,7 +39,7 @@ const NEXT = {
   [Verdict.STILL_FAILING]: 'Same failure as before. Keep working on the application code. Do not touch .buggps/.',
   [Verdict.DIFFERENT_FAILURE]: 'Not fixed: the symptom changed, or a step the user recorded no longer behaves as recorded (see reason). Keep working on the application code.',
   [Verdict.NO_CODE_CHANGE]: 'No code has changed since the case was locked. For a requested repair, continue editing application source and verify again; for verification only, report the unchanged baseline.',
-  [Verdict.CASE_TAMPERED]: 'The locked case or its lock was modified, so no verdict is given. Restore .buggps/ from git, or ask the user to record again. Never edit it.',
+  [Verdict.CASE_TAMPERED]: 'The locked case or its lock was modified, so no verdict is given. Preserve the originals. Ask for a trusted backup or establish a new recording under a fresh id. Never edit the existing evidence.',
   [Verdict.STALE]: 'Files changed while verifying. Run buggps_verify again once edits are finished.',
   [Verdict.FLAKY]: 'Results differ between runs. Report this to the user; do not claim a fix.',
   [Verdict.ENV_BLOCKED]: 'The environment is not usable (browser, dev server, port or a secret input). Fix the environment; this says nothing about the code.',
@@ -70,6 +52,7 @@ const REVIEW_TEXT = {
   'disabled-control': 'a recorded action was blocked or did not become enabled within its replay wait; the checks may pass only because the trigger was blocked',
   'negative-only': 'the case only checks absence (no errors, a hidden target or zero matches); removing the feature could pass too. A positive outcome check is needed',
   'locator-drift': 'a locator candidate changed, or the original resolution provenance is unavailable; review the affected actions and checks before recording a new case',
+  'outside-service-origin': 'the top-level page left the managed app or its origin could not be confirmed. Check redirects and absolute links before verifying again',
   'evaluator-changed': 'the locked failure comes from a different evaluator. Re-establish RED on the original code with the current evaluator and save a new case; keep the old definition and records intact',
   'baseline-not-reproduced': 'a fresh baseline did not reproduce the locked failure; inspect the startup root, dependencies and development environment',
 };
@@ -82,10 +65,6 @@ const LOCK_NEXT = {
   [Status.ENV_BLOCKED]: 'The environment is not usable (dev server, port, browser or a secret input). Fix it and retry.',
   [Verdict.STALE]: 'Files changed while locking. Lock again once nothing is editing the project.',
 };
-
-async function reachable(url) {
-  try { const r = await fetch(url, { signal: AbortSignal.timeout(5000) }); return r.status < 500; } catch { return false; }
-}
 
 function envBlocked(message, hint) {
   return { status: 'ENV_BLOCKED', message, ...(hint ? { hint } : {}), next: NEXT[Verdict.ENV_BLOCKED] };
@@ -145,7 +124,9 @@ export function createToolSpecs({ resolveCwd, guardActive, onProject = () => {},
     output: OUTPUT,
     async execute(args, exec) {
       const cwd = await projectOf(exec);
-      if (!(await reachable(args.url))) return json(envBlocked(`dev server not reachable at ${args.url}`, 'Start the dev server (e.g. npm run dev) and pass its URL.'));
+      httpUrl(args.url, 'url');
+      httpUrl(args.start_path ?? '/', 'start_path', args.url);
+      if (!(await reachable(args.url))) return json(envBlocked(`dev server not reachable at ${originLabel(args.url)}`, 'Start the dev server (e.g. npm run dev) and pass its URL.'));
       return json(await withBrowser(exec.signal, { headless: testHooks.headedRecording === false, subprocess }, async (env) => {
         const rec = await startRecording(env.browser, { baseUrl: args.url, startPath: args.start_path ?? '/', toolbar: true });
         testHooks.onRecordingPage?.(rec.page);
@@ -154,10 +135,9 @@ export function createToolSpecs({ resolveCwd, guardActive, onProject = () => {},
         const steps = await rec.stop();
         if (how === 'aborted') return { status: 'ABORTED', message: 'recording cancelled; nothing saved', next: NEXT[Verdict.ABORTED] };
         const draftId = randomUUID();
-        const file = join(cwd, '.buggps', 'drafts', `${draftId}.json`);
-        await mkdir(join(cwd, '.buggps', 'drafts'), { recursive: true });
+        const file = join(await evidenceDirectory(cwd, 'drafts', { create: true }), draftId + '.json');
         const { expectation, also, expectedFrom, browser, captureIssues, captureVersion, capturedChecks } = rec.result;
-        await writeFile(file, JSON.stringify({ schema: 'buggps.draft/v1', id: draftId, name: String(args.name ?? '').slice(0, 200), source: 'recorded', captureVersion, capturedChecks, baseUrl: args.url, steps, expectation, ...(also.length ? { also } : {}), ...(captureIssues.length ? { captureIssues } : {}), browser, expectedFrom, recordedAt: new Date().toISOString(), endedBy: how }, null, 2), { flag: 'wx' });
+        await writeNewFile(file, JSON.stringify({ schema: 'buggps.draft/v1', id: draftId, name: String(args.name ?? '').slice(0, 200), source: 'recorded', captureVersion, capturedChecks, baseUrl: args.url, steps, expectation, ...(also.length ? { also } : {}), ...(captureIssues.length ? { captureIssues } : {}), browser, expectedFrom, recordedAt: new Date().toISOString(), endedBy: how }, null, 2));
         const draft = relative(cwd, file).replace(/\\/g, '/');
         if (captureIssues.length) return { status: 'TEST_INVALID', draft, message: 'recording is incomplete and cannot be replayed faithfully', capture_issues: captureIssues, next: 'Review the capture issues and start a new recording. Controls need a unique accessible label or stable test id; supported Monaco input needs Select All followed by Paste. Unconfirmed recording events must be resolved before locking.' };
         if (!expectation) {
@@ -197,6 +177,8 @@ export function createToolSpecs({ resolveCwd, guardActive, onProject = () => {},
     output: OUTPUT,
     async execute(args, exec) {
       const cwd = await projectOf(exec);
+      if (typeof args.draft !== 'string' || !args.draft.trim()) throw new TestDefinitionError('A draft path is required.');
+      if (args.case_id !== undefined) validateCaseId(args.case_id);
       const draftPath = isAbsolute(args.draft) ? args.draft : resolve(cwd, args.draft);
       let draft;
       try { draft = parseCaseText(await readFile(draftPath, 'utf8')); }
@@ -206,17 +188,19 @@ export function createToolSpecs({ resolveCwd, guardActive, onProject = () => {},
       let config;
       try {
         config = await readConfig(cwd);
-        serve = normalizeServe(args.serve ? { command: args.serve, url: args.serve_url } : config.serve);
+        if ((args.serve !== undefined) !== (args.serve_url !== undefined)) throw new TestDefinitionError('Provide both serve and serve_url.');
+        serve = normalizeServe(args.serve !== undefined ? { command: args.serve, url: args.serve_url } : config.serve);
       } catch (err) { return json({ status: 'TEST_INVALID', message: err.message, next: 'Fix the serve command / URL with the user.' }); }
       if (!serve && !args.url) return json({ status: 'TEST_INVALID', message: 'need either a serve command (recommended) or the url of a running dev server', next: `Ask the user for the dev command and a free port, then pass serve and serve_url (or add "serve" to ${CONFIG_FILE}).` });
-      const observeMs = args.observe_ms !== undefined ? Math.round(args.observe_ms) : config.observeMs;
+      const observeMs = args.observe_ms !== undefined ? args.observe_ms : config.observeMs;
       const testCase = { ...applyProjectConfig(draft, config, { observeMs }), ...(serve ? { serve } : {}) };
       try { validateCase(testCase); }
       catch (err) {
         if (!(err instanceof TestDefinitionError)) throw err;
         return json({ status: 'TEST_INVALID', message: err.message, next: LOCK_NEXT[Status.TEST_INVALID] });
       }
-      if (!serve && !(await reachable(args.url))) return json(envBlocked(`dev server not reachable at ${args.url}`, 'Start the dev server and retry.'));
+      checkReplayInputs(testCase);
+      if (!serve && !(await reachable(args.url))) return json(envBlocked(`dev server not reachable at ${originLabel(args.url)}`, 'Start the dev server and retry.'));
       const id = args.case_id ?? draftPath.split(/[\\/]/).pop().replace(/\.json$/, '');
       return json(await withBrowser(exec.signal, { subprocess }, async (env) => {
         const work = async (url) => {
@@ -230,26 +214,29 @@ export function createToolSpecs({ resolveCwd, guardActive, onProject = () => {},
           // returns the best confirmed result so far instead of keeping the user waiting.
           m = await minimize(env.browser, testCase, { baseUrl: url, signature: red.signature, maxMs: 90_000, late: red.late, signal: exec.signal });
           const minimizedSteps = m?.confirmed && m.minimizedSteps < m.originalSteps ? m.testCase.steps : undefined;
-          const locked = await lockCase(env.browser, env, cwd, { ...testCase, minimizedSteps }, { baseUrl: url, id, signal: exec.signal, serverReady: Boolean(serve) });
-          return { red, m, minimizedSteps, locked };
+          const prepared = await prepareLock(env.browser, env, cwd, { ...testCase, minimizedSteps }, { baseUrl: url, id, signal: exec.signal });
+          return { red, m, minimizedSteps, prepared };
         };
         let out;
+        let bound;
         if (serve) {
           const b = await withManagedServer(cwd, serve, work, { warmup: warmupPage(env.browser, testCase, { signal: exec.signal }), subprocess, signal: exec.signal });
           if (b.treeAfter !== b.treeBefore) return { status: Verdict.STALE, message: 'files changed while locking', next: LOCK_NEXT[Verdict.STALE] };
+          bound = b;
           out = b.result;
         } else {
           out = await work(args.url);
         }
-        if (!out.locked) return out;
-        const { red, m, minimizedSteps, locked } = out;
+        if (!out.prepared) return out;
+        const { red, m, minimizedSteps, prepared } = out;
+        const locked = await commitLock(cwd, prepared, { bound, signal: exec.signal });
         if (!locked.caseId) return { status: locked.status, message: 'the bug did not reproduce consistently at lock time', reason: locked.reason ?? null, next: LOCK_NEXT[locked.status] ?? NEXT[locked.status] };
         lockedHere.set(caseKey(cwd, id), { caseSha256: locked.lock.caseSha256, lockSha256: hashLock(locked.lock) });
         const kept = Boolean(locked.lock.redMinimized?.kept);
         return {
           status: 'LOCKED',
           case_id: id,
-          binding: serve ? `managed: BugGPS runs \`${serve.command.join(' ')}\` at ${serve.url}` : `external: ${args.url} (verify can say at most PASSED_UNBOUND)`,
+          binding: serve ? 'managed: configured for ' + originLabel(serve.url) : `external: ${originLabel(args.url)} (verify can say at most PASSED_UNBOUND)`,
           expectation: expectationLabel(draft.expectation),
           ...(draft.also?.length ? { also: draft.also.map(expectationLabel) } : {}),
           observe_ms: testCase.observeMs ?? DEFAULT_OBSERVE_MS,
@@ -292,20 +279,21 @@ export function createToolSpecs({ resolveCwd, guardActive, onProject = () => {},
       const managed = Boolean(lockFile.body.serve);
       if (!managed) {
         if (!args.url) return json({ status: 'TEST_INVALID', message: 'this case was locked without a serve command; pass url (the result can be at most PASSED_UNBOUND)', next: NEXT[Verdict.PASSED_UNBOUND] });
-        if (!(await reachable(args.url))) return json(envBlocked(`dev server not reachable at ${args.url}`, 'Start the dev server and retry.'));
+        if (!(await reachable(args.url))) return json(envBlocked(`dev server not reachable at ${originLabel(args.url)}`, 'Start the dev server and retry.'));
       }
       return json(await withBrowser(exec.signal, { subprocess }, async (env) => {
-        const r = await verifyCase(env.browser, env, cwd, id, { baseUrl: args.url, signal: exec.signal });
+        const r = await verifyCase(env.browser, env, cwd, id, { baseUrl: args.url, signal: exec.signal, expectedLockSha256: hashLock(lockFile.lock) });
         return {
           status: r.verdict,
           case_id: id,
-          binding: managed ? `managed (${lockFile.body.serve.url})` : `external (${args.url}): not tied to the patch`,
+          binding: managed ? `managed (${originLabel(lockFile.body.serve.url)})` : `external (${originLabel(args.url)}): not tied to the patch`,
           expectation: expectationLabel(lockFile.body.expectation),
           ...(lockFile.body.also?.length ? { also: lockFile.body.also.map(expectationLabel) } : {}),
           observed_for_ms: r.observeMs,
           before_fix: lockFile.lock.red?.observed ?? null,
           now: r.check ? (r.check.observed ?? (r.check.status === Status.NOT_REPRODUCED ? 'all checks met' : null)) : null,
           runs: r.check?.tally ?? null,
+          ...(r.check?.trace ? { replay_trace: r.check.trace } : {}),
           ...(r.check?.observation ? { observation: r.check.observation } : {}),
           ...(r.baselineControl ? { baseline_control: r.baselineControl } : {}),
           ...(r.check?.reason ? { reason: r.check.reason } : {}),
@@ -326,54 +314,52 @@ export function createToolSpecs({ resolveCwd, guardActive, onProject = () => {},
 
   const status = {
     name: 'buggps_status',
-    description: 'List locked BugGPS cases in this repo with their latest verdict (and whether that verdict still applies to the current code), and check the environment (write protection, serve config, dev server, browser).',
+    description: 'Read current verification evidence and check the environment. Use gate.passed to assess the selected scope. No replay is performed.',
     parameters: {
       url: { type: 'string', description: 'Dev server URL to check (optional)' },
+      case_id: { type: 'string', description: 'Restrict saved evidence to this one case ID.' },
+      include_details: { type: 'boolean', description: 'Include original expectation and observed text for one named case only. Requires case_id. Omit for a summary.' },
       check_browser: { type: 'boolean', description: 'Also check that Edge/Chrome can be launched' },
     },
     timeoutMs: 60 * 1000,
     output: OUTPUT,
     async execute(args, exec) {
       const cwd = await projectOf(exec);
-      const casesDir = join(cwd, '.buggps', 'cases');
-      const runsDir = join(cwd, '.buggps', 'runs');
-      const ids = await readdir(casesDir).catch(() => []);
-      const runs = (await readdir(runsDir).catch(() => [])).filter((f) => f.endsWith('.json')).sort();
-      const latest = new Map();
-      for (const f of runs) {
-        try {
-          const record = JSON.parse(await readFile(join(runsDir, f), 'utf8'));
-          const completedAt = completedRunTime(record);
-          if (completedAt === null) continue;
-          const previous = latest.get(record.caseId);
-          // Runs are named when they start; overlapping tasks can finish in the reverse order.
-          // Sorted filenames make equal completion timestamps deterministic.
-          if (!previous || completedAt >= previous.completedAt) latest.set(record.caseId, { record, completedAt });
-        } catch { /* skip incomplete or unreadable run files */ }
+      for (const flag of ['include_details', 'check_browser']) {
+        if (args[flag] !== undefined && typeof args[flag] !== 'boolean') throw new TestDefinitionError(flag + ' must be a boolean.');
       }
-      const tree = ids.length ? await snapshotTree(cwd).catch(() => null) : null;
-      const cases = [];
-      for (const id of ids) {
-        try {
-          const { body, lock } = await loadCase(cwd, id);
-          const r = latest.get(id)?.record;
-          const reasons = r ? notCurrentReasons(r, body, lock, tree) : [];
-          cases.push({
-            case_id: id,
-            expectation: expectationLabel(body.expectation),
-            binding: body.serve ? 'managed' : 'external',
-            before_fix: lock.red?.observed ?? null,
-            steps: body.steps.length,
-            latest: r ? { verdict: r.verdict, at: r.finishedAt, evaluator: r.evaluator ?? null,
-              applies_to_current_code: reasons.length === 0,
-              ...(reasons.length ? { not_current_reasons: reasons } : {}) } : null,
-          });
-        } catch { cases.push({ case_id: id, error: 'unreadable' }); }
-      }
+      if (args.include_details && args.case_id === undefined) throw new TestDefinitionError('include_details requires a specific case_id.');
+      if (args.url !== undefined) httpUrl(args.url, 'url');
+      let details;
+      const history = await projectStatus(cwd, {
+        caseId: args.case_id, signal: exec.signal,
+        onSelectedCase: args.include_details ? (body, lock) => {
+          details = { expectation: expectationLabel(body.expectation), before_fix: lock.red?.observed ?? null };
+        } : undefined,
+      });
+      const cases = history.cases.map(({ id, error, binding, steps, runs, latest, currentVerified }) => {
+        if (error) return { case_id: id, error: 'unreadable' };
+        return {
+          case_id: id, binding, steps, run_count: runs, ...(id === args.case_id ? details : {}),
+          latest: latest ? {
+            run_id: latest.runId, verdict: latest.verdict, at: latest.at, evaluator: latest.evaluator,
+            applies_to_current_code: latest.appliesToCurrentCode, current_verified: currentVerified,
+            ...(latest.verdict === Verdict.VERIFIED && latest.verificationGaps.length ? { evidence_gaps: latest.verificationGaps } : {}),
+            ...(latest.reasons.length ? { not_current_reasons: latest.reasons } : {}),
+          } : null,
+        };
+      });
       let config;
       try { config = await readConfig(cwd); } catch (err) { config = { error: err.message }; }
-      const out = { status: 'OK', repo: cwd, evaluator: EVALUATOR_VERSION, write_protection: guardActive() ? 'active' : 'NOT ACTIVE', serve: config.error ? `invalid ${CONFIG_FILE}: ${config.error}` : config.serve ? `${parseServeLabel(config.serve)}` : `none (add "serve" to ${CONFIG_FILE} for VERIFIED verdicts)`, cases };
+      const out = { status: 'OK', repo: cwd, evaluator: history.evaluator, gate: history.gate, write_protection: guardActive() ? 'active' : 'NOT ACTIVE', serve: config.error ? `invalid ${CONFIG_FILE}: ${config.error}` : config.serve ? `${parseServeLabel(config.serve)}` : `none (add "serve" to ${CONFIG_FILE} for VERIFIED verdicts)`, cases };
+      if (history.skippedCases || history.skippedRuns || history.orphanRuns) {
+        out.history_warning = { skipped_cases: history.skippedCases, skipped_runs: history.skippedRuns, orphan_runs: history.orphanRuns,
+          message: 'Only complete, readable records are listed. Review any gaps before relying on the latest result.' };
+      }
       if (cases.some((c) => c.latest && !c.latest.applies_to_current_code)) out.note = 'A latest verdict with applies_to_current_code=false has different or unavailable code, locked conditions or evaluator evidence; inspect not_current_reasons and verify again before relying on it.';
+      if (cases.some(c => c.latest?.evidence_gaps?.length)) {
+        out.note = (out.note ? out.note + ' ' : '') + 'Some historical VERIFIED records lack supporting evidence. Check evidence_gaps and verify again.';
+      }
       if (args.url) out.dev_server = (await reachable(args.url)) ? 'reachable' : 'NOT reachable';
       if (args.check_browser) {
         try { const env = await launchBrowser(); out.browser = `${env.channel} ${env.version}`; await env.browser.close(); } catch (err) { out.browser = `NOT usable: ${err.message}`; }
@@ -390,6 +376,7 @@ export function createToolSpecs({ resolveCwd, guardActive, onProject = () => {},
         return await spec.execute(args, exec);
       } catch (error) {
         if (exec?.signal?.aborted) return { status: 'ABORTED', message: 'cancelled', next: NEXT[Verdict.ABORTED] };
+        if (error instanceof TestDefinitionError) return { status: 'TEST_INVALID', message: error.message, next: 'Review the supplied parameters and try again.' };
         if (error instanceof EnvBlockedError) return envBlocked(error.message, error.hint);
         throw error;
       }
@@ -398,5 +385,5 @@ export function createToolSpecs({ resolveCwd, guardActive, onProject = () => {},
 }
 
 function parseServeLabel(serve) {
-  try { const s = normalizeServe(serve); return `${s.command.join(' ')} -> ${s.url}`; } catch (err) { return `invalid: ${err.message}`; }
+  try { return 'configured for ' + originLabel(normalizeServe(serve).url); } catch (err) { return `invalid: ${err.message}`; }
 }

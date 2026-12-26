@@ -1,6 +1,15 @@
-# rc.5 宿主依赖兼容
+# DSH 宿主依赖兼容
 
-BugGPS 当前仅声明 DSH `0.2.1-rc.5`。本仓库的 `overrides` 固定开发环境中的 Zod；实际宿主和插件安装目录的依赖需要分别检查。独立 CLI 消费项目、开发仓库和完整宿主的审计结果各自记录。
+BugGPS 对两个宿主分别做隔离测试。版本是精确匹配，不能从测试结果外推到同一系列的其他候选版本。CLI 独立安装无需 DSH。
+
+| DSH | 宿主测试清单 | 验证用 Node |
+| --- | --- | --- |
+| 0.2.1-rc.5 | [host-rc5](../test/fixtures/host-rc5/package.json) | 24 |
+| 0.3.0-rc.4 | [host-0304](../test/fixtures/host-0304/package.json) | 24.24.0 |
+
+新宿主声明 Node `^24.22.3 || >=26.13.1`。其隔离清单将 MCP client 和 server 固定在 2.6.0，fflate 固定在 0.8.4，tar 固定在 8.2.1。覆盖仅对本仓库测试生效，验收范围为下方的本地脚本场景。它不覆盖第三方插件、其他 DSH 集成或整个宿主的功能。
+
+本仓库的 `overrides` 固定开发环境中的 Zod；实际宿主和插件安装目录的依赖需要分别检查。独立 CLI 消费项目、开发仓库和完整宿主的审计结果各自记录。
 
 [`test/fixtures/host-rc5/package.json`](../test/fixtures/host-rc5/package.json) 提供独立宿主的检查清单，使用 Node 24，保持 DSH 本身为 rc.5，并固定以下版本：
 
@@ -11,14 +20,17 @@ BugGPS 当前仅声明 DSH `0.2.1-rc.5`。本仓库的 `overrides` 固定开发�
 | MCP client | 2.3.0 | [安全公告](https://github.com/advisories/GHSA-6prh-2h8m-c8cw) |
 | fflate | 0.8.3 | [安全公告](https://github.com/advisories/GHSA-px8p-9vwx-vf98) |
 
+2026-12-26 对宿主夹具的 `npm audit --omit=dev` 初检报告 2 个依赖有告警。仅更新锁文件中的 `cross-spawn`（7.0.6 → 7.1.2）与 `ws`（8.22.1 → 8.23.4），按锁重新安装，复查时告警数为 0。主仓库的单独审计同日也为 0。结果取决于当时的锁文件与公告库。
+
 此清单用于隔离的兼容检查，并提供完整锁文件。使用 `npm ci` 按锁安装，保留实际版本和锁文件指纹；更新依赖后需重新运行检查。它不改写桌面安装目录。
 
-在仓库根目录运行以下 PowerShell 命令：
+在仓库根目录运行以下 PowerShell 命令。测试新宿主时把第一行改为 `$fixture = 'test/fixtures/host-0304'`。
 
 ```powershell
-npm.cmd ci --prefix test/fixtures/host-rc5 --ignore-scripts --no-audit --no-fund
-npm.cmd audit --prefix test/fixtures/host-rc5 --omit=dev
-$env:BUGGPS_DSH_DIR = (Resolve-Path test/fixtures/host-rc5).Path
+$fixture = 'test/fixtures/host-rc5'
+npm.cmd ci --prefix $fixture --ignore-scripts --no-audit --no-fund
+npm.cmd audit --prefix $fixture --omit=dev
+$env:BUGGPS_DSH_DIR = (Resolve-Path $fixture).Path
 node --test test/e2e/managed-process.test.mjs
 $env:BUGGPS_E2E_TARBALL = '1'
 node test/e2e/dsh-e2e.mjs
@@ -40,7 +52,7 @@ npm.cmd run test:live-model
 
 账户检查使用一次性示例项目及本次创建的唯一配置，记录固定条件与补丁的指纹及结构化结果。示例工作区会清理；此入口不导出完整补丁，独立项目的可重放补丁另有[案例说明](../bench/repairs/chartdb-dbml-index/README.md)。金额成本在服务未返回时为未知，分享前应检查结果中的路径和业务内容。
 
-## 已执行的限定检查
+## 2026-11-03 历史检查
 
 [兼容记录](../bench/results/host-rc5-compatibility-2026-11-03.json)分别记录开发仓库和宿主夹具的审计、4 项受控进程检查、15 项脚本模型压缩包检查，以及首次请求前退出的负向控制。两个依赖审计均为 0 条已知公告；此结论不覆盖现有桌面安装目录。
 

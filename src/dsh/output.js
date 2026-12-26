@@ -1,7 +1,7 @@
 const PREVIEW_LIMIT = 12000;
 const FIELD_LIMIT = 1600;
 const NOTICE = 'output_preview: abbreviated / 预览已省略；完整结构化结果和引用的文件保持原样。Read draft, run_record, patch_file or saved .buggps/ evidence for details.';
-const priority = ['case_id', 'draft', 'run_record', 'patch_file', 'next', 'runs', 'review_reasons', 'warning', 'reason', 'hint', 'baseline_control'];
+const priority = ['gate', 'history_warning', 'case_id', 'draft', 'run_record', 'patch_file', 'next', 'runs', 'review_reasons', 'warning', 'reason', 'hint', 'baseline_control'];
 
 function safeSlice(text, start, end) {
   if (start > 0 && text.charCodeAt(start) >= 0xDC00 && text.charCodeAt(start) <= 0xDFFF) start++;

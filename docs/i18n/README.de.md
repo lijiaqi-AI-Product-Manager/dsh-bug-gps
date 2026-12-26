@@ -1,63 +1,63 @@
 ![BugGPS · Record the bug. Verify the fix. · 录下问题，按原预期复核修复。](../media/buggps-hero.webp)
 
-[![GitHub release](https://img.shields.io/github/v/release/lijiaqi-AI-Product-Manager/dsh-bug-gps?color=24bfa5)](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/releases/latest) [![npm version](https://img.shields.io/npm/v/dsh-bug-gps?logo=npm&color=24bfa5)](https://www.npmjs.com/package/dsh-bug-gps) [![CI](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/actions/workflows/test.yml/badge.svg?event=pull_request)](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/actions/workflows/test.yml) [![CLI Node 20 or newer](https://img.shields.io/badge/CLI_Node-%E2%89%A520-43853d?logo=node.js)](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/blob/main/docs/installation.md) [![DSH 0.2.1-rc.5](https://img.shields.io/badge/DSH-0.2.1--rc.5-0d9488)](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/blob/main/docs/host-compatibility.md) [![MIT license](https://img.shields.io/github/license/lijiaqi-AI-Product-Manager/dsh-bug-gps?color=3b82f6)](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/blob/main/LICENSE)
+[![GitHub release](https://img.shields.io/github/v/release/lijiaqi-AI-Product-Manager/dsh-bug-gps?color=24bfa5)](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/releases/latest) [![npm version](https://img.shields.io/npm/v/dsh-bug-gps?logo=npm&color=24bfa5)](https://www.npmjs.com/package/dsh-bug-gps) [![CI](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/actions/workflows/test.yml/badge.svg?event=pull_request)](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/actions/workflows/test.yml) [![CLI Node 20 or newer](https://img.shields.io/badge/CLI_Node-%E2%89%A520-43853d?logo=node.js)](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/blob/main/docs/installation.md) [![DSH host matrix](https://img.shields.io/badge/DSH-2_tested_hosts-0d9488)](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/blob/main/docs/host-compatibility.md) [![MIT license](https://img.shields.io/github/license/lijiaqi-AI-Product-Manager/dsh-bug-gps?color=3b82f6)](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/blob/main/LICENSE)
 
-[安装 / Install](../installation.md) · [演示 / Demo](../media/buggps-demo.gif) · [运行依据 / Evidence](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/issues/4)
+[安装 / Install](../installation.md) · [演示 / Demo](../media/buggps-demo.gif) · [Beispielbericht](../media/verification.en.html)
 
 # BugGPS · dsh-bug-gps
 
 [简体中文](../../README.md) · [English](README.en.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md)
 
-![BugGPS 流程示意 / Workflow illustration: Record → Lock → Fix → Replay → Original-code control.](../media/buggps-workflow.webp)
-
 **Fehler aufzeichnen. Die Korrektur am ursprünglichen Sollverhalten prüfen.**
 
-BugGPS ist ein Plugin für DeepSeek Harness (DSH). Es richtet sich an bereits entdeckte Browserfehler: Aktionen und erwartetes Ergebnis erfassen, einen wiederholbaren Fehler festhalten und den geänderten Code mit denselben Prüfungen und einer unabhängigen Ausgangsversion verifizieren.
+BugGPS läuft auf der Kommandozeile und in DeepSeek Harness. Zeichne den Fehler im Browser auf, lege das erwartete Ergebnis fest und prüfe die Korrektur mit einer separaten Kopie des ursprünglichen Codes.
 
-> Installiere die veröffentlichte Version **1.0.0** von npm. Unterstützt werden DSH **0.2.1-rc.5**, `headless` / `web`, unter Windows. Feste Git- und Release-Quellen stehen in der [Installationsanleitung](../installation.md).
+## Das Beispiel ausprobieren
 
-```bash
-dsh plugin --profile web add dsh-bug-gps@1.0.0
-dsh --profile web --dump-config
+Starte in einem leeren Ordner mit Node.js ab Version 20, Git und Edge oder Chrome. Die CLI funktioniert ohne DSH.
+
+```sh
+npm install --ignore-scripts https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/releases/download/v2.0.0/dsh-bug-gps-2.0.0.tgz
+npx --no-install buggps demo cart --run --lang en
+npx --no-install buggps status --repo cart --id coupon --require-verified
 ```
 
-Das Beispiel nutzt `web`; für eine Headless-Instanz beide Befehle auf `headless` umstellen. Nach Bestätigung der Konfigurationsebene die Instanz neu starten und `buggps_status` im Ziel-Git-Projekt aufrufen. Der Desktop ist gesondert zu prüfen.
+Der Warenkorb zeigt 17 statt 18 Dollar. Ein Skript wendet eine vorbereitete Änderung in einem neuen Git-Repository an und prüft beide Fassungen. Öffne `cart/.buggps/reports/coupon.html` offline. Falls `cart` bereits existiert, wähle einen anderen Namen.
 
-[Installation und Entfernen (Chinesisch/Englisch)](../installation.md) · [Historische Prüfungen (festgelegter Quellstand)](../verification/1.0.0/README.md). Jeder Nachweis nennt seinen Quellstand und Geltungsbereich; aktuelle Prüfungen stehen in der Veröffentlichungscheckliste.
-
-Nach einem Update ältere Browseraufzeichnungen neu erstellen. Beim Festschreiben werden erfasster Text, Werte und Sichtbarkeit geprüft. Aktionen in Frames oder anderen Tabs lassen die Aufzeichnung unvollständig.
+[Beispielbericht (HTML)](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/raw/refs/heads/main/docs/media/verification.en.html) · [PNG](../media/verification.en.png) · [MP4](../media/buggps-demo.mp4) · [JSON](../media/demo-run.json)
 
 ![BugGPS](../media/buggps-demo.gif)
 
 Die Demo steuert das mitgelieferte Beispiel mit eingebautem Fehler per Skript und wendet vorbereitete Änderungen an. Seiten und Werkzeugausgaben stammen aus echten Durchläufen; ausgewählte Bilder wurden geschnitten. Die Videolänge entspricht keiner gemessenen Laufzeit. Ergebniskarten, Mauszeiger und Untertitel sind Präsentationselemente.
 
-## Das Beispiel ausprobieren
+`inspect` prüft die Eingabe ohne App-Start. `report` zeigt gespeicherte Läufe. `status --require-verified` prüft auch den aktuellen Code und meldet unvollständige Nachweise mit einem Fehlercode.
 
-Benötigt Node.js ≥20, Git sowie Microsoft Edge oder Google Chrome. Die dokumentierten Windows-Prüfungen verwenden Node 24.22.0 und Edge 156. Andere Browser und Betriebssysteme sind damit nicht abgedeckt.
-
-```bash
-git clone https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps.git
-cd dsh-bug-gps
-git checkout --detach c48aa094b6b32731d517fb0026cceccdae60e117
-npm ci
-node bin/buggps.js demo ../buggps-demo
-node bin/buggps.js doctor --repo ../buggps-demo
+```sh
+npx --no-install buggps doctor --standalone --repo cart
+npx --no-install buggps inspect --repo cart --case cart/coupon.json
+npx --no-install buggps report --repo cart --id coupon --out report.html --lang en
 ```
 
-`demo` erstellt ein separates Git-Repository und zeigt die nächsten Schritte. Den Entwicklungsserver starten, das Projekt in DSH öffnen und Fehler sowie Sollverhalten aufzeichnen. `doctor` prüft Laufzeit, Browser, Befehle, Konfiguration und Port. Vorhandene Entwürfe lassen sich ohne erneute interaktive Aufnahme festschreiben.
+**1.x → 2.0.0** · `buggps.oracle/v12`
+
+Behalte alte Fälle. Stelle den Fehler im ursprünglichen Code nach und speichere den Fall unter einer neuen ID. Nach einem Update ältere Browseraufzeichnungen neu erstellen. Beim Festschreiben werden erfasster Text, Werte und Sichtbarkeit geprüft. Aktionen in Frames oder anderen Tabs lassen die Aufzeichnung unvollständig.
 
 ## Das Plugin in DSH laden
 
+Die Windows-Tests liefen auf zwei echten DSH-Hosts im Headless-Modus mit vorgegebenen Modellantworten. [DSH 0.2.1-rc.5 / 0.3.0-rc.4](../host-compatibility.md) · [2.0.0](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/releases/tag/v2.0.0) · [CLI / DSH](../installation.md)
+
 Für `dsh plugin` muss außerdem **pnpm ≥10** im PATH verfügbar sein.
 
-```bash
-dsh plugin --profile PROFILE add "/absolute/path/to/dsh-bug-gps"
+```sh
+dsh plugin --profile PROFILE add "/absolute/path/dsh-bug-gps-2.0.0.tgz"
 dsh --profile PROFILE --dump-config
 ```
 
-`PROFILE` durch das tatsächlich verwendete Profil und den Pfad durch den absoluten Checkout-Pfad ersetzen. Die betreffende DSH-Instanz neu starten und im Zielprojekt `buggps_status` aufrufen. Ein Konfigurationseintrag allein belegt keine erfolgreiche Werkzeugregistrierung.
+`PROFILE` durch das tatsächlich verwendete Profil und den Pfad durch den absoluten Pfad zum heruntergeladenen Archiv ersetzen. Die betreffende DSH-Instanz neu starten und im Zielprojekt `buggps_status` aufrufen. Ein Konfigurationseintrag allein belegt keine erfolgreiche Werkzeugregistrierung.
 
 Desktop und CLI können unterschiedliche Profile verwenden. Eine Installation in `web` bestätigt keine Desktop-Installation. Vor der Nutzung der Pluginverwaltung die eingebettete DSH-Version und das tatsächliche Profil prüfen. Der offizielle rc.5-CLI-Ablauf wurde ausgeführt; der Desktop-Installationsweg hat noch keine separate Abnahme durchlaufen.
+
+![BugGPS 流程示意 / Workflow illustration: Record → Lock → Fix → Replay → Original-code control.](../media/buggps-workflow.webp)
 
 ## Ablauf
 

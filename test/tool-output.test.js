@@ -117,7 +117,11 @@ test('registered rc.5 projection bounds an accepted large expectation without ch
   apply({ get: (name) => name === 'workingDirectory' ? { ensure: async () => repo.root } : undefined,
     tools: { guard: () => {}, register: (tool) => tools.push(tool) }, skills: { register: () => {} } });
   const status = tools.find((tool) => tool.name === 'buggps_status');
-  const value = await status.execute({}, { agent: { session: {} }, signal: new AbortController().signal });
+  const exec = { agent: { session: {} }, signal: new AbortController().signal };
+  const summary = await status.execute({}, exec);
+  assert.equal(summary.cases[0].expectation, undefined);
+  assert.ok(!JSON.stringify(summary).includes('XXXXX'));
+  const value = await status.execute({ case_id: 'large', include_details: true }, exec);
   const text = status.output.render({}, value).filter((part) => part.type === 'text').map((part) => part.text).join('\n');
   assert.equal(value.status, 'OK');
   assert.ok(text.length <= limit, String(text.length));

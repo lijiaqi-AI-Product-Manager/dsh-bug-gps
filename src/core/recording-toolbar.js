@@ -129,14 +129,14 @@ function installToolbar(i18n) {
     const root = host.attachShadow({ mode: 'open' });
     root.innerHTML = `<style>
       *{box-sizing:border-box}section{font:14px/1.45 system-ui,-apple-system,sans-serif;color:#f1f5f9;background:#151b26;border:1px solid #64748b;border-radius:12px;box-shadow:0 5px 24px #0005;padding:12px;width:100%;max-height:calc(100dvh - 24px);overflow:auto}
-      header{display:flex;gap:8px;align-items:center}.brand{flex:1;min-width:0}strong{font-size:15px}#status{display:block;font-size:12px;color:#cbd5e1;overflow-wrap:anywhere}button,select,summary{font:inherit;min-height:44px;border-radius:7px}button,select{color:inherit;background:#243044;border:1px solid #64748b;padding:8px;cursor:pointer}button{min-width:44px;overflow-wrap:anywhere}button:hover,summary:hover{background:#34445d}button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #a5b4fc;outline-offset:2px}button[aria-pressed=true]{background:#1847a0;border-color:#93c5fd}button:disabled,select:disabled{opacity:.55;cursor:default}select{max-width:110px;width:110px}#collapse,#finish-mini,#cancel-mini{flex:0 0 44px;width:44px}p{margin:8px 0}.hint,.counts{font-size:12px;color:#cbd5e1}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}summary{padding:10px 4px;cursor:pointer}ul{margin:6px 0;padding-left:20px}li{overflow-wrap:anywhere}#checks{font-size:13px}.notice{color:#bfdbfe}#issues,#warning{border:1px solid #e6ae48;border-radius:7px;background:#382b14;color:#ffe3a1;padding:8px;font-size:13px}#warning .grid{grid-template-columns:1fr}footer{display:flex;gap:8px;margin-top:8px}footer button{flex:1}#finish,#finish-mini,#incomplete{background:#762d35;border-color:#e2999f}#finish:hover,#finish-mini:hover,#incomplete:hover{background:#903945}[hidden]{display:none!important}#cancel{background:#243044}#no-error-set{color:#ffe3a1}
+      header{display:flex;gap:8px;align-items:center}.brand{flex:1;min-width:0}strong{font-size:15px}#status{display:block;font-size:12px;color:#cbd5e1;overflow-wrap:anywhere}button,select,summary{font:inherit;min-height:44px;border-radius:7px}button,select{color:inherit;background:#243044;border:1px solid #64748b;padding:8px;cursor:pointer}button{min-width:44px;overflow-wrap:anywhere}button:hover,summary:hover{background:#34445d}button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #a5b4fc;outline-offset:2px}button[aria-pressed=true]{background:#1847a0;border-color:#93c5fd}button:disabled,select:disabled{opacity:.55;cursor:default}select{max-width:110px;width:110px}#collapse,#finish-mini,#cancel-mini,#move-mini{flex:0 0 44px;width:44px}p{margin:8px 0}.hint,.counts{font-size:12px;color:#cbd5e1}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}summary{padding:10px 4px;cursor:pointer}ul{margin:6px 0;padding-left:20px}li{overflow-wrap:anywhere}#checks{font-size:13px}.notice{color:#bfdbfe}#issues,#warning{border:1px solid #e6ae48;border-radius:7px;background:#382b14;color:#ffe3a1;padding:8px;font-size:13px}#warning .grid{grid-template-columns:1fr}footer{display:flex;gap:8px;margin-top:8px}footer button{flex:1}#finish,#finish-mini,#incomplete{background:#762d35;border-color:#e2999f}#finish:hover,#finish-mini:hover,#incomplete:hover{background:#903945}[hidden]{display:none!important}#cancel{background:#243044}#no-error-set{color:#ffe3a1}
       @media(max-width:400px){header:has(select:not([hidden])){display:grid;grid-template-columns:minmax(0,1fr) auto auto}header:has(select:not([hidden])) .brand{grid-column:1/-1}header select{width:100%;max-width:none}}
     </style>
-    <section aria-label="BugGPS"><header><div class="brand"><strong>BugGPS</strong><span id="status" role="status" aria-live="polite" aria-atomic="true"></span></div><select id="language"><option value="zh-CN">简体中文</option><option value="en">English</option><option value="ja">日本語</option><option value="ko">한국어</option><option value="de">Deutsch</option><option value="fr">Français</option><option value="es">Español</option><option value="pt-BR">Português (BR)</option></select><button id="cancel-mini" hidden>×</button><button id="finish-mini" hidden>■</button><button id="collapse" aria-controls="body" aria-expanded="true">⌄</button></header>
+    <section aria-label="BugGPS"><header><div class="brand"><strong>BugGPS</strong><span id="status" role="status" aria-live="polite" aria-atomic="true"></span></div><select id="language"><option value="zh-CN">简体中文</option><option value="en">English</option><option value="ja">日本語</option><option value="ko">한국어</option><option value="de">Deutsch</option><option value="fr">Français</option><option value="es">Español</option><option value="pt-BR">Português (BR)</option></select><button id="move-mini" hidden></button><button id="cancel-mini" hidden>×</button><button id="finish-mini" hidden>■</button><button id="collapse" aria-controls="body" aria-expanded="true">⌄</button></header>
       <div id="body"><p id="help" class="hint"></p><div id="capture-actions" class="grid"><button data-k="text"></button><button data-k="visible"></button></div>
       <details id="extra-controls"><summary id="more"></summary><div class="grid"><button data-k="value"></button><button data-k="hidden"></button><button data-k="no-page-error"></button><button data-k="checkpoint"></button><button id="pin"></button><button id="move"></button></div></details>
       <div id="checks"><strong id="summary"></strong><p id="expectations"></p><ul id="check-list"></ul><p id="remaining" class="hint" hidden></p><p id="counts" class="counts"></p></div>
-      <p id="notice" class="notice" hidden></p><p id="issues" role="alert" hidden></p>
+      <p id="notice" class="notice" hidden></p><button id="keep-unsynced" hidden></button><p id="issues" role="alert" hidden></p>
       <div id="warning" role="alert" hidden><p id="missing"></p><div class="grid"><button id="continue"></button><button id="incomplete"></button></div></div>
       <footer id="actions-footer"><button id="cancel" hidden></button><button id="finish"></button></footer></div>
     </section>`;
@@ -174,6 +174,13 @@ function installToolbar(i18n) {
       el('collapse').setAttribute('aria-label', tr(state.collapsed ? 'expand' : 'collapse'));
       el('collapse').title = tr(state.collapsed ? 'expand' : 'collapse');
       el('collapse').setAttribute('aria-expanded', String(!state.collapsed));
+      const move = el('move-mini');
+      move.hidden = !state.collapsed;
+      move.title = tr('move');
+      move.setAttribute('aria-label', move.title);
+      text(move, state.corner.startsWith('t') ? '↓' : '↑');
+      el('keep-unsynced').hidden = warning || notice !== 'syncFailed' || state.stopped;
+      label(el('keep-unsynced'), 'incomplete');
       text(el('collapse'), state.collapsed ? '⌃' : '⌄');
       for (const id of ['finish-mini', 'cancel-mini']) {
         const cancel = id === 'cancel-mini';
@@ -260,7 +267,7 @@ function installToolbar(i18n) {
     };
     const cancelPick = () => { window.__buggpsCancelPick?.(); render(); };
     for (const id of ['cancel', 'cancel-mini']) el(id).addEventListener('click', cancelPick);
-    const finish = async (incomplete = false) => {
+    const finish = async (incomplete = false, keepUnsynced = false) => {
       if (state.stopped || finishing) return;
       if (window.__buggpsPickKind) window.__buggpsCancelPick?.();
       finishing = true; render();
@@ -274,7 +281,17 @@ function installToolbar(i18n) {
         })();
         try { update(await Promise.race([acknowledged, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Recording acknowledgement timed out')), 3000); })])); }
         catch {
-          if (!incomplete) { notice = 'syncFailed'; return; }
+          if (!incomplete) {
+            notice = 'syncFailed';
+            if (state.collapsed) {
+              state.collapsed = false;
+              void submit({ type: 'toolbar', collapsed: false });
+            }
+            return;
+          }
+          keepUnsynced = true;
+        }
+        if (keepUnsynced) {
           if (!await submit({ type: 'capture-issue', code: 'recording-connection', message: 'Recording events were not fully acknowledged before finishing; this draft is incomplete.' })) return;
         }
         if (!incomplete && (!state.positive || state.issueCount)) {
@@ -292,6 +309,7 @@ function installToolbar(i18n) {
     };
     for (const id of ['finish', 'finish-mini']) el(id).addEventListener('click', () => void finish());
     el('incomplete').addEventListener('click', () => void finish(true));
+    el('keep-unsynced').addEventListener('click', () => void finish(true, true));
     el('continue').addEventListener('click', () => { warning = false; render(); el('capture-actions').querySelector('button').focus(); });
     el('collapse').addEventListener('click', () => { pickerCollapsed = false; state.collapsed = !state.collapsed; render(); void submit({ type: 'toolbar', collapsed: state.collapsed }); });
     const changeLanguage = () => {
@@ -303,6 +321,13 @@ function installToolbar(i18n) {
     };
     el('language').addEventListener('input', changeLanguage);
     el('language').addEventListener('change', changeLanguage);
+    // A bottom sheet or a fixed submit button can remain underneath even
+    // the compact picker. Jump directly to the opposite vertical edge.
+    el('move-mini').addEventListener('click', () => {
+      state.corner = (state.corner.startsWith('t') ? 'b' : 't') + state.corner[1];
+      render();
+      void submit({ type: 'toolbar', corner: state.corner });
+    });
     el('move').addEventListener('click', () => { const corners = ['br', 'bl', 'tl', 'tr']; state.corner = corners[(corners.indexOf(state.corner) + 1) % corners.length]; render(); void submit({ type: 'toolbar', corner: state.corner }); });
     el('pin').addEventListener('click', () => { void submit({ type: 'pin' }); notice = 'key-set'; render(); closeChoices(); });
     for (const button of root.querySelectorAll('button[data-k]')) button.addEventListener('click', () => {

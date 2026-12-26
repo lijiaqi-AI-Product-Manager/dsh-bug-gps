@@ -1,59 +1,63 @@
 ![BugGPS · Record the bug. Verify the fix. · 录下问题，按原预期复核修复。](docs/media/buggps-hero.webp)
 
-[![GitHub release](https://img.shields.io/github/v/release/lijiaqi-AI-Product-Manager/dsh-bug-gps?color=24bfa5)](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/releases/latest) [![npm version](https://img.shields.io/npm/v/dsh-bug-gps?logo=npm&color=24bfa5)](https://www.npmjs.com/package/dsh-bug-gps) [![CI](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/actions/workflows/test.yml/badge.svg?event=pull_request)](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/actions/workflows/test.yml) [![CLI Node 20 or newer](https://img.shields.io/badge/CLI_Node-%E2%89%A520-43853d?logo=node.js)](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/blob/main/docs/installation.md) [![DSH 0.2.1-rc.5](https://img.shields.io/badge/DSH-0.2.1--rc.5-0d9488)](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/blob/main/docs/host-compatibility.md) [![MIT license](https://img.shields.io/github/license/lijiaqi-AI-Product-Manager/dsh-bug-gps?color=3b82f6)](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/blob/main/LICENSE)
+[![GitHub release](https://img.shields.io/github/v/release/lijiaqi-AI-Product-Manager/dsh-bug-gps?color=24bfa5)](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/releases/latest) [![npm version](https://img.shields.io/npm/v/dsh-bug-gps?logo=npm&color=24bfa5)](https://www.npmjs.com/package/dsh-bug-gps) [![CI](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/actions/workflows/test.yml/badge.svg?event=pull_request)](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/actions/workflows/test.yml) [![CLI Node 20 or newer](https://img.shields.io/badge/CLI_Node-%E2%89%A520-43853d?logo=node.js)](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/blob/main/docs/installation.md) [![DSH host matrix](https://img.shields.io/badge/DSH-2_tested_hosts-0d9488)](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/blob/main/docs/host-compatibility.md) [![MIT license](https://img.shields.io/github/license/lijiaqi-AI-Product-Manager/dsh-bug-gps?color=3b82f6)](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/blob/main/LICENSE)
 
-[安装 / Install](docs/installation.md) · [演示 / Demo](docs/media/buggps-demo.gif) · [运行依据 / Evidence](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/issues/4)
+[安装 / Install](docs/installation.md) · [演示 / Demo](docs/media/buggps-demo.gif) · [示例报告 / Sample report](docs/media/verification.zh-CN.html)
 
 # BugGPS · dsh-bug-gps
 
 **简体中文** · [English](docs/i18n/README.en.md) · [日本語](docs/i18n/README.ja.md) · [한국어](docs/i18n/README.ko.md) · [Deutsch](docs/i18n/README.de.md) · [Français](docs/i18n/README.fr.md) · [Español](docs/i18n/README.es.md) · [Português (Brasil)](docs/i18n/README.pt-BR.md)
 
-![BugGPS 流程示意 / Workflow illustration: Record → Lock → Fix → Replay → Original-code control.](docs/media/buggps-workflow.webp)
+**在浏览器里做一遍出错的操作，标出正确结果。** BugGPS 先在原代码上复现失败，再检查修复后的完整操作。只有独立恢复原代码后还能看到同一个错误，才可能得到 `VERIFIED`。
 
-**录下问题，按原预期复核修复。**
-**Record the bug. Verify the fix against the original expectation.**
+可以单独使用命令行，也可以把它接入 DeepSeek Harness（DSH）。支持 Windows 上的 Edge 和 Chrome，适合浏览器状态可以重置的前端项目。
 
-DeepSeek Harness（DSH）插件。你在浏览器里把 bug 操作一遍，标出“正确应该是什么”；BugGPS 把它锁成一个会失败的检查，修复后由 BugGPS 自己启动应用、按原条件重放，只有全部检查都通过才给出 `VERIFIED`。
+## 先跑一次完整验证
+
+准备 Node.js ≥20、Git 和已安装的浏览器。在空目录打开终端，运行以下命令。
+
+```sh
+npm install --ignore-scripts https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/releases/download/v2.0.0/dsh-bug-gps-2.0.0.tgz
+npx --no-install buggps demo cart --run --lang zh-CN
+npx --no-install buggps status --repo cart --id coupon --require-verified
+```
+
+示例在新目录 `cart` 里创建一个独立 Git 项目。使用优惠券再移除苹果，总价错算为 **17 美元**，预期 **18 美元**。脚本会应用一处预设修复，独立复跑原代码，并把中文报告保存到 `cart/.buggps/reports/coupon.html`。需要英文报告可改用 `--lang en`。示例不调用模型，再次运行请换新目录名。
+
+[下载中文报告](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/raw/refs/heads/main/docs/media/verification.zh-CN.html) · [English report](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/raw/refs/heads/main/docs/media/verification.en.html) · [报告截图](docs/media/verification.zh-CN.png) · [安装、升级和移除](docs/installation.md)
 
 ![BugGPS 演示：录制 bug → 锁定 → 错误修复被驳回 → 真修复通过](docs/media/buggps-demo.gif)
 
 <sub>演示由脚本操作仓库自带的植入 bug 示例，并应用预置的错误和正确修改。页面与工具结果来自实际运行，采用关键帧剪辑；片长不代表任务耗时。结果卡片为演示排版，光标与字幕叠加。查看 [本次场景与运行摘要](docs/media/demo-run.json)；真实 DSH 集成另见测试说明。重新生成：`npm run demo:gif`（需要 ffmpeg）。也有 [MP4 版本](docs/media/buggps-demo.mp4)。</sub>
 
-> 从 npm 安装已发布的 **1.0.0**。支持 Windows 上的 DSH **0.2.1-rc.5**，`headless` / `web`。固定 Git 与 Release 安装方式见[安装文档](docs/installation.md)。
+## 检查自己的项目
 
-```bash
-dsh plugin --profile web add dsh-bug-gps@1.0.0
-dsh --profile web --dump-config
+示例中的 `--run` 仅会修改新建示例。实际项目请在可信的 Git 仓库配置独立 `serve` 命令，准备可重置的测试数据。以下命令假设已在当前项目安装 BugGPS，已有 `case.json`，用例 ID 还未使用。
+
+```sh
+npx --no-install buggps doctor --standalone
+npx --no-install buggps inspect --case case.json --json
+npx --no-install buggps lock --case case.json --id checkout
 ```
 
-这里以 `web` 为例；无界面实例将两处 Profile 改为 `headless`。确认配置层后重启对应实例，在目标 Git 项目中调用 `buggps_status`；桌面入口需独立验收。完整步骤及 npm 路径见 [安装与移除](docs/installation.md)。
+确认原问题已锁定后，修改代码并运行以下命令。
 
-[历史运行依据](docs/verification/1.0.0/README.md)记录固定案例、账号流程和分发路径，每份记录绑定自己的源码与范围。最新验收进展见[发布清单](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/issues/4)。
-
-## 试用内置示例
-
-从源码试用时，使用下面的固定源码准备依赖。运行记录、支持范围与实际发布状态见 [发布清单](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/issues/4)：
-
-```bash
-git clone https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps.git
-cd dsh-bug-gps
-git checkout --detach c48aa094b6b32731d517fb0026cceccdae60e117
-npm ci
+```sh
+npx --no-install buggps verify --id checkout
+npx --no-install buggps status --id checkout --require-verified
+npx --no-install buggps report --id checkout --out .buggps/checkout.html --lang zh-CN
 ```
 
-```bash
-node bin/buggps.js demo ../buggps-demo
-```
+- `inspect` 静态检查步骤、预期、服务与敏感输入引用，不启动应用或浏览器。导入的草稿不能单独授权启动命令。
+- `status` 检查已保存的证据和当前代码。加 `--require-verified` 后，缺少用例、记录不完整、代码改变或证据不足都会返回非零退出码。省略 `--id` 会检查所有用例。
+- `report` 只读本地历史，默认列出最近 10 次运行。离线 HTML 省略原始业务文本和本机路径。`--out` 只创建新文件，请用新文件名再次导出。`--json` 提供机器可读结果。
+- 需要自己录制时，先启动项目的开发服务，再运行 `npx --no-install buggps record --url http://127.0.0.1:5173/ --out case.json`，把地址改为实际本机地址。
 
-它会生成一个带植入 bug 的小商店（独立 git 仓库，已配置 `buggps.config.json`），并打印下一步：启动 `npm run dev`，然后在 DSH 里让 agent 用 BugGPS 修 bug。
+## 流程示意
 
-```bash
-node bin/buggps.js doctor --repo ../buggps-demo
-```
+![BugGPS 流程示意 / Workflow illustration](docs/media/buggps-workflow.webp)
 
-检查 Node、git、系统 Edge/Chrome、pnpm、dsh、serve 配置和端口。
-
-## 流程
+## 录制与复验
 
 录制工具栏默认简体中文，可切换英语、日语、韩语、德语、法语、西班牙语和巴西葡萄牙语。输入值、应消失、不应报错、检查点和关键步骤在「更多检查」中。选取页面元素时面板自动收起，确认或取消后恢复；Esc 可以取消选取。已设置的预期、检查点与关键步骤持续显示，语言、位置和收起状态跨页保留。
 
@@ -70,7 +74,7 @@ node bin/buggps.js doctor --repo ../buggps-demo
 3. **修复**：DSH 的 agent 用常规工具改代码。
 4. **验证**（`buggps_verify`）：BugGPS 再次从工作区启动应用，默认重放你的**完整录制** 3 次。最后一步后先检查所有条件，再在观察窗口内按 50 ms 目标间隔重复检查（默认观察 1000 ms）；任一采样失败就不通过。运行记录保留实际采样次数和最大间隔。该检查不覆盖采样间隙及观察窗口以外的状态变化。
 
-## 可复核的外部案例
+## 历史外部案例（1.x）
 
 ChartDB 的 DBML 导入曾将 GIN 索引显示为默认 B-tree。DSH 0.2.1-rc.5 在未提供参考补丁或修复历史的应用副本中修改一个源文件：候选通过 3/3，新启动的原代码再次匹配失败 3/3；12 个既有 DBML 导入测试文件共 99 项，前后均通过。会话耗时 206.5 秒，包含锁定、读取、修改和验证，环境准备及应用回归另计。
 
@@ -92,7 +96,7 @@ ChartDB 的 DBML 导入曾将 GIN 索引显示为默认 B-tree。DSH 0.2.1-rc.5 
 - 锁定时 `serve` 会写进用例并参与哈希计算，之后修改配置文件不会影响已锁定的用例。
 - CLI 与插件工具使用相同的配置校验。`observeMs` 在建立场景时覆盖输入草稿中的观察窗口；插件显式传入的 `observe_ms` 优先。锁定后验证使用保存的条件，不重新套用当前项目配置。
 
-结构化草稿可以直接锁定。当前录制使用 `buggps.capture/v2`，锁定前会核对所有选取的文本、输入值与可见性是否匹配录制时的原始状态；版本与这些状态一同参与内容指纹。缺少当前采集依据的旧录制必须重新录制，旧锁在检查器升级后需重新确认和锁定，不能自动继承修复结论。
+请先检查草稿，托管启动命令应由本地项目配置或明确的命令行参数提供。当前录制使用 `buggps.capture/v2`，锁定前会核对所有选取的文本、输入值与可见性是否匹配录制时的原始状态；版本与这些状态一同参与内容指纹。缺少当前采集依据的旧录制必须重新录制，旧锁在检查器升级后需重新确认和锁定，不能自动继承修复结论。
 
 字符串检查默认严格相等；结构化草稿需要验证动态文件名时，可在锁定前明确声明 `comparison: "startsWith"` 与固定前缀。录制草稿保留精确比较，避免用前缀掩盖原始状态变化。`count` 检查使用一个明确的集合选择器和整数 `equals`，例如检查收藏入口数量。这些条件均参与用例指纹，不由修复过程自动放宽。
 
@@ -116,34 +120,29 @@ ChartDB 的 DBML 导入曾将 GIN 索引显示为默认 B-tree。DSH 0.2.1-rc.5 
 
 **`VERIFIED` 只覆盖录制的那个场景。** 它不证明其它 bug 不存在。
 
-`buggps_status` 按完成时间显示最近的有效运行。历史结果只有在代码、用例、锁定清单与检查器仍匹配时才标记为当前适用；`not_current_reasons` 说明不匹配的原因。`NO_CODE_CHANGE` 保留“代码未变”的判定，不表示修复成功。
+`buggps_status` 默认省略业务文本。需要原始预期与观察值时，先确认可与模型共享，再同时指定 `case_id` 和 `include_details: true`。状态按完成时间显示最近的有效运行。历史结果只有在代码、用例、锁定清单与检查器仍匹配时才标记为当前适用；`not_current_reasons` 说明不匹配的原因。`NO_CODE_CHANGE` 保留“代码未变”的判定，不表示修复成功。
 
 工具文本预览最多 12,000 字符，优先显示判定、证据引用和下一步。看到 `output_preview: abbreviated` 时，按引用读取完整草稿、用例、运行记录或补丁。完整结构化结果和验收数据保持原样，不从省略的预览重建测试或采用补丁。
 
-## 环境要求
+## 接入 DeepSeek Harness
 
-- DeepSeek Harness **0.2.1-rc.5**。当前兼容声明仅覆盖这个已验收版本；扩大范围前会补充兼容记录
-- PATH 上有 **pnpm ≥10**：`dsh plugin` 会调用 pnpm
-- 已安装 **Microsoft Edge 或 Google Chrome**。BugGPS 不会下载浏览器
-- Node ≥20，git；项目是 git 仓库
+独立 CLI 无需安装 DSH 或 pnpm。使用插件时，Windows 上验证过的宿主为 **0.2.1-rc.5** 和 **0.3.0-rc.4**，精确版本和 Node 要求见[宿主兼容记录](docs/host-compatibility.md)。准备 PATH 中的 pnpm ≥10，下载 [2.0.0 安装包](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/releases/tag/v2.0.0)，将下方路径替换为文件的绝对路径。
 
-## 安装（本地 checkout，已实测）
-
-```bash
-dsh plugin --profile <你的 profile> add <path-to-dsh-bug-gps>
+```sh
+dsh plugin --profile headless add "/absolute/path/dsh-bug-gps-2.0.0.tgz"
+dsh --profile headless --dump-config
 ```
 
-```bash
-dsh --profile <你的 profile> --dump-config
-```
+使用实际实例所属的 Profile，重启后在目标项目调用 `buggps_status`。配置写入和工具运行需分别检查。本版使用真实无界面宿主与脚本模型验证，桌面版入口仍需单独验收。
 
-输出里应该有一行 `# == dsh-bug-gps`。`--profile` 是必填参数。在 Windows 上，`DSH_HOME` 路径太深时会报 `ENAMETOOLONG`。
+## 从 1.x 升级
 
-重启对应的 DSH 实例，在目标项目中调用 `buggps_status`，确认工具实际可用。`--dump-config` 中出现配置行只表示配置已经写入，不等于工具成功注册。
-
-**桌面版与命令行的 profile 可能不同。** `--profile web` 只用于实际使用该 profile 的实例，不能据此确认桌面版已经安装。桌面版应先确认其内置 DSH 版本和实际 profile，再使用应用自己的插件管理入口。当前已完成的是官方 rc.5 CLI 的加载与执行验收；桌面安装路径仍待独立验收。
+保留旧证据。检查器升级为 `buggps.oracle/v12`，旧锁的修复结果不能直接沿用。恢复原始失败代码，在确认预期和录制数据后用新 ID 重新锁定。旧采集格式需重新录制。Windows 自定义批处理请换为可执行文件或显式 Node 脚本入口。详见[迁移步骤](docs/installation.md)。
 
 ## 保护机制与已知限制
+
+- 托管验证要求重放的主页面留在原服务的同一来源。离开该来源后不能据此判为修复通过。这项检查不提供网络隔离，只在可信应用和本地测试数据上运行。
+- CLI 不把 `BUGGPS_SECRET_*` 传给本地启动的应用。用例、录制和补丁仍可能含业务内容，请将 `.buggps/` 加入 `.gitignore`，分享前逐项检查。
 
 - **用例写保护**：`write`、`edit`、`str_replace_editor` 写 `.buggps/` 会被拒绝。拦截前会先规范化路径，包括大小写、`..`、junction，以及会话工作目录与进程目录不同的情况。
 - **shell 写保护只能尽力**：shell 命令挡不住所有写法。内容哈希用于一致性检查；同一会话保存的用例和完整锁定清单指纹可识别定义、基线及原失败记录的改动。重启后没有独立可信锚点，不能将哈希当成不可伪造证明。

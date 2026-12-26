@@ -12,23 +12,24 @@
 // BugGPS can only replay against whatever answers at the URL, so a pass is PASSED_UNBOUND,
 // never VERIFIED.
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import os from 'node:os';
 import { contractOf, reproduce, Status } from './reproduce.js';
+import { traceTrials } from './trace.js';
 import { runTrial } from './replay.js';
 import { snapshotTree, diffTrees, diffStat, describeTreeChanges } from './snapshot.js';
 import { DEFAULT_OBSERVE_MS, EVALUATOR_VERSION, hasPositiveCheck, validateCase } from './oracle.js';
-import { parseCommand, startDevServer } from './devserver.js';
+import { startDevServer } from './devserver.js';
 import { EnvBlockedError, TestDefinitionError } from './errors.js';
+import { saveCasePair, readCasePair, saveRun } from './evidence-store.js';
+import { checkReplayInputs } from './secrets.js';
 import { validateCaseId } from './case-id.js';
 import { withBaseline } from './baseline.js';
 import { canonicalJson, resolutionChanges } from './canonical.js';
 import { matchesRecordedState } from './recording-contract.js';
 export { canonicalJson } from './canonical.js';
 
-export const CASE_SCHEMA = 'buggps.case/v1';
-export const RUN_SCHEMA = 'buggps.run/v1';
+import { CASE_SCHEMA, RUN_SCHEMA, hashCase, hashLock, normalizeServe, evidenceIssues } from './contract.js';
+export { CASE_SCHEMA, RUN_SCHEMA, hashCase, hashLock, normalizeServe } from './contract.js';
 
 export const Verdict = Object.freeze({
   // The recorded contract holds in every run, on code BugGPS started from the candidate tree.
@@ -57,22 +58,13 @@ export const ReviewReason = Object.freeze({
   NEGATIVE_ONLY: 'negative-only',
   // An action or assertion used a locator candidate that was absent at lock time.
   LOCATOR_DRIFT: 'locator-drift',
+  // The top-level document was no longer attributable to the managed app.
+  OUTSIDE_SERVICE_ORIGIN: 'outside-service-origin',
   // A previous evaluator cannot supply the current evaluator's RED evidence.
   EVALUATOR_CHANGED: 'evaluator-changed',
   // A fresh baseline did not reproduce the locked failure with the current runtime inputs.
   BASELINE_NOT_REPRODUCED: 'baseline-not-reproduced',
 });
-
-export function hashLock(lock) {
-  return createHash('sha256').update(canonicalJson(lock)).digest('hex');
-}
-
-export function hashCase(testCase) {
-  const { steps, minimizedSteps, expectation, also, observeMs, serve, match, browser, source, captureVersion, capturedChecks, expectedFrom } = testCase;
-  return createHash('sha256').update(canonicalJson({ schema: CASE_SCHEMA, steps, minimizedSteps, expectation, also, observeMs, serve, match: match ?? 'strict', browser, ...(source === 'recorded' ? { source, captureVersion, capturedChecks, expectedFrom } : {}) })).digest('hex');
-}
-
-const casesDir = (repo) => join(repo, '.buggps', 'cases');
 
 function baselineTrialIssues(result) {
   const issues = [];
@@ -83,19 +75,6 @@ function baselineTrialIssues(result) {
     if (issues.length < 8) issues.push({ run: index + 1, outcome: trial.outcome, stepIndex: trial.stepIndex ?? null, reason: trial.reason ?? null });
   }
   return { stepIndex: result.stepIndex ?? null, trialIssues: issues, trialIssuesOmitted: total - issues.length };
-}
-
-/** Normalizes and checks a serve spec: { command: argv, url (loopback), readyTimeoutMs? }. */
-export function normalizeServe(serve) {
-  if (!serve) return undefined;
-  const command = parseCommand(serve.command);
-  if (!command.length) throw new TestDefinitionError('serve.command is empty');
-  let url;
-  try { url = new URL(serve.url); } catch { throw new TestDefinitionError(`serve.url is not a URL: ${serve.url}`); }
-  if (!/^https?:$/.test(url.protocol) || !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) {
-    throw new TestDefinitionError('serve.url must be an http(s) URL on localhost / 127.0.0.1 / [::1]');
-  }
-  return { command, url: url.href, ...(serve.readyTimeoutMs ? { readyTimeoutMs: Number(serve.readyTimeoutMs) } : {}) };
 }
 
 /**
@@ -131,29 +110,42 @@ export function warmupPage(browser, testCase, { signal } = {}) {
  * Reproduces on the current (baseline) code and, only if REPRODUCED, writes case + lock.
  * `steps` is the user's recording and stays authoritative. `minimizedSteps` (optional) is kept
  * for reading and localization only: a shortened case can lose the trigger while still showing
- * the same symptom, so it never decides a verdict. With `serverReady`, the caller already runs
- * this case's managed server (and owns the binding snapshots). Returns { status, caseId?, lock? }.
+ * the same symptom, so it never decides a verdict. The outer binding must
+ * still hold after server shutdown before the pair is made visible.
  */
-export async function lockCase(browser, env, repoDir, testCase, { baseUrl, runs = 3, id = shortId(), signal, serverReady = false } = {}) {
+export async function lockCase(browser, env, repoDir, testCase, { baseUrl, runs = 3, id = shortId(), signal } = {}) {
   validateCaseId(id);
   validateCase(testCase);
   const serve = normalizeServe(testCase.serve);
-  if (serve && !serverReady) {
-    try {
-      const b = await withManagedServer(repoDir, serve, (url) => lockCase(browser, env, repoDir, { ...testCase, serve }, { baseUrl: url, runs, id, signal, serverReady: true }), { warmup: warmupPage(browser, testCase, { signal }), subprocess: env?.subprocess, signal });
-      if (b.treeAfter !== b.treeBefore) return { status: Verdict.STALE, reason: 'files changed while locking' };
-      return b.result;
-    } catch (err) {
-      if (signal?.aborted) return { status: Status.ABORTED, reason: err.message };
-      if (err instanceof EnvBlockedError) return { status: Status.ENV_BLOCKED, reason: err.message, hint: err.hint };
-      throw err;
-    }
+  try { checkReplayInputs(testCase); }
+  catch (error) {
+    if (error instanceof EnvBlockedError) return { status: Status.ENV_BLOCKED, reason: error.message, hint: error.hint };
+    throw error;
   }
+  const prepare = url => prepareLock(browser, env, repoDir, testCase, { baseUrl: url, runs, id, signal });
+  if (!serve) return commitLock(repoDir, await prepare(baseUrl), { signal });
+  try {
+    const bound = await withManagedServer(repoDir, serve, prepare, { warmup: warmupPage(browser, testCase, { signal }), subprocess: env?.subprocess, signal });
+    return await commitLock(repoDir, bound.result, { bound, signal });
+  } catch (err) {
+    if (signal?.aborted) return { status: Status.ABORTED, reason: err.message };
+    if (err instanceof EnvBlockedError) return { status: Status.ENV_BLOCKED, reason: err.message, hint: err.hint };
+    throw err;
+  }
+}
+
+// DSH can minimize on the same already-running server. A successful preparation
+// carries no caseId and cannot be exposed as a saved case.
+export async function prepareLock(browser, env, repoDir, testCase, { baseUrl, runs = 3, id, signal }) {
+  validateCaseId(id);
+  validateCase(testCase);
+  const serve = normalizeServe(testCase.serve);
   const observeMs = testCase.observeMs ?? DEFAULT_OBSERVE_MS;
   const baselineTree = await snapshotTree(repoDir);
   const contract = { ...testCase, observeMs };
   const red = await reproduce(browser, contract, { baseUrl, runs, signal });
   if (red.status !== Status.REPRODUCED) return { status: red.status, reason: red.reason, red };
+  if (serve && !red.navigation.sameOrigin) return { status: Status.TEST_INVALID, reason: 'The full case must stay on the managed service origin. Review navigation and redirects.', red };
   if (!matchesRecordedState(contract, red)) return { status: Status.TEST_INVALID, reason: 'Replay did not reach the captured original state. Start a new recording and confirm the original result.', red };
   let minimizedSteps;
   let redMinimized;
@@ -162,12 +154,6 @@ export async function lockCase(browser, env, repoDir, testCase, { baseUrl, runs 
     if (redMinimized.status === Status.REPRODUCED && redMinimized.signatureKey === red.signatureKey) minimizedSteps = testCase.minimizedSteps;
   }
   if ((await snapshotTree(repoDir)) !== baselineTree) return { status: Verdict.STALE, reason: 'files changed while locking' };
-  const dir = join(casesDir(repoDir), id);
-  await mkdir(casesDir(repoDir), { recursive: true });
-  try { await mkdir(dir); } catch (err) {
-    if (err.code === 'EEXIST') throw new TestDefinitionError(`case "${id}" already exists; choose a new id to preserve the saved contract`);
-    throw err;
-  }
   const body = {
     schema: CASE_SCHEMA,
     id,
@@ -187,49 +173,82 @@ export async function lockCase(browser, env, repoDir, testCase, { baseUrl, runs 
     caseSha256: hashCase(body),
     baselineTree,
     binding: serve ? 'managed' : 'external',
-    red: { evaluator: EVALUATOR_VERSION, runs: red.runs, tally: red.tally, signature: red.signature, signatureKey: red.signatureKey, observed: red.observed, late: red.late, looseSteps: red.looseSteps, looseChecks: red.looseChecks, resolutionProfile: red.resolutionProfile, visibilityHistory: red.visibilityHistory, observation: red.observation },
+    red: { evaluator: EVALUATOR_VERSION, trace: traceTrials(red), durationMs: red.durationMs, navigation: red.navigation, runs: red.runs, tally: red.tally, signature: red.signature, signatureKey: red.signatureKey, observed: red.observed, late: red.late, looseSteps: red.looseSteps, looseChecks: red.looseChecks, resolutionProfile: red.resolutionProfile, visibilityHistory: red.visibilityHistory, observation: red.observation },
     ...(redMinimized ? { redMinimized: { status: redMinimized.status, tally: redMinimized.tally, kept: Boolean(minimizedSteps) } } : {}),
     env: envFingerprint(env, baseUrl),
     lockedAt: new Date().toISOString(),
   };
-  await writeFile(join(dir, 'case.json'), JSON.stringify(body, null, 2));
-  await writeFile(join(dir, 'lock.json'), JSON.stringify(lock, null, 2));
-  return { status: Status.REPRODUCED, caseId: id, lock, red };
+  return { status: Status.REPRODUCED, body, lock, red };
 }
 
-export async function loadCase(repoDir, id) {
-  validateCaseId(id);
-  const dir = join(casesDir(repoDir), id);
-  const body = JSON.parse(await readFile(join(dir, 'case.json'), 'utf8'));
-  const lock = JSON.parse(await readFile(join(dir, 'lock.json'), 'utf8'));
-  return { body, lock };
+export async function commitLock(repoDir, prepared, { bound, signal } = {}) {
+  if (signal?.aborted) return { status: Status.ABORTED };
+  const { body, lock, red } = prepared;
+  if ((bound && bound.treeAfter !== bound.treeBefore)
+    || (lock?.binding === 'managed' && (!bound || !bound.treeBefore || bound.treeBefore !== lock.baselineTree))) {
+    return { status: Verdict.STALE, reason: 'files changed while locking' };
+  }
+  if (!lock) return prepared;
+  try { await saveCasePair(repoDir, body, lock, signal); }
+  catch (err) {
+    if (signal?.aborted) return { status: Status.ABORTED };
+    throw err;
+  }
+  return { status: Status.REPRODUCED, caseId: body.id, lock, red };
 }
+
+export const loadCase = readCasePair;
 
 /**
  * Runs the locked case on the current code. Only this function may say VERIFIED.
  * `baseUrl` is used only for cases without `serve` (external binding).
  */
-export async function verifyCase(browser, env, repoDir, id, { baseUrl, runs = 3, signal } = {}) {
+export async function verifyCase(browser, env, repoDir, id, { baseUrl, runs = 3, signal, expectedLockSha256 } = {}) {
   const runId = `${new Date().toISOString().replace(/[:.]/g, '-')}-${shortId()}`;
   const { body, lock } = await loadCase(repoDir, id);
-  const serve = body.serve;
-  const url = serve ? serve.url : baseUrl;
-  const record = { schema: RUN_SCHEMA, runId, caseId: id, producer: 'dsh-bug-gps', evaluator: EVALUATOR_VERSION, lockSha256: hashLock(lock), baselineTree: lock.baselineTree, binding: serve ? { mode: 'managed', command: serve.command, url } : { mode: 'external', url }, observeMs: body.observeMs ?? DEFAULT_OBSERVE_MS, env: envFingerprint(env, url) };
+  const actualHash = hashCase(body);
+  const issues = evidenceIssues(body, lock, id, { expectedLockSha256 });
+  const record = { schema: RUN_SCHEMA, runId, caseId: id, producer: 'dsh-bug-gps', evaluator: EVALUATOR_VERSION, lockSha256: hashLock(lock) };
+  let patch;
   const finish = async (verdict, extra = {}) => {
+    if (verdict !== Verdict.CASE_TAMPERED) {
+      // A runner or another process may have changed the evidence while the
+      // browser or the independent baseline was running.
+      const current = await loadCase(repoDir, id).catch(() => null);
+      if (!current || hashLock(current.lock) !== record.lockSha256 || canonicalJson(current.body) !== canonicalJson(body)) {
+        verdict = Verdict.CASE_TAMPERED;
+        extra = { evidenceIssues: ['evidence-changed-during-run'] };
+        delete record.patch;
+        patch = undefined;
+      }
+    }
     Object.assign(record, { verdict, ...extra, finishedAt: new Date().toISOString() });
-    await mkdir(join(repoDir, '.buggps', 'runs'), { recursive: true });
-    await writeFile(join(repoDir, '.buggps', 'runs', `${runId}.json`), JSON.stringify(record, null, 2));
+    await saveRun(repoDir, record, patch);
     return record;
   };
-
-  const actualHash = hashCase(body);
-  if (actualHash !== lock.caseSha256) {
-    return finish(Verdict.CASE_TAMPERED, { expectedCaseSha256: lock.caseSha256, actualCaseSha256: actualHash });
+  if (issues.length) {
+    return finish(Verdict.CASE_TAMPERED, { evidenceIssues: issues, expectedCaseSha256: lock.caseSha256, actualCaseSha256: actualHash });
   }
-  record.caseSha256 = actualHash;
+  try { validateCase(body); }
+  catch (err) {
+    if (!(err instanceof TestDefinitionError)) throw err;
+    return finish(Verdict.TEST_INVALID, { check: { reason: err.message } });
+  }
+  const serve = body.serve;
+  const url = serve ? serve.url : baseUrl;
+  Object.assign(record, {
+    caseSha256: actualHash, baselineTree: lock.baselineTree,
+    binding: serve ? { mode: 'managed', command: serve.command, url } : { mode: 'external', url },
+    observeMs: body.observeMs ?? DEFAULT_OBSERVE_MS, env: envFingerprint(env, url),
+  });
   const treeNow = await snapshotTree(repoDir);
   if (treeNow === lock.baselineTree) return finish(Verdict.NO_CODE_CHANGE, { treeBefore: treeNow });
 
+  try { checkReplayInputs(body); }
+  catch (error) {
+    if (error instanceof EnvBlockedError) return finish(Verdict.ENV_BLOCKED, { check: { reason: error.message, hint: error.hint } });
+    throw error;
+  }
   const replay = async (u) => {
     const result = await reproduce(browser, body, { baseUrl: u, runs, signal });
     let short;
@@ -253,7 +272,7 @@ export async function verifyCase(browser, env, repoDir, id, { baseUrl, runs = 3,
     // trigger (its symptom matched a state reachable without the bug).
     record.minimizedCheck = { status: short.status, tally: short.tally, observed: short.observed, agreesWithRecording: short.status === result.status && short.signatureKey === result.signatureKey };
   }
-  record.check = { status: result.status, tally: result.tally, observed: result.observed, reason: result.reason, durationMs: result.durationMs, observation: result.observation, resolutionProfile: result.resolutionProfile, visibilityHistory: result.visibilityHistory };
+  record.check = { status: result.status, trace: traceTrials(result), navigation: result.navigation, tally: result.tally, observed: result.observed, reason: result.reason, durationMs: result.durationMs, observation: result.observation, resolutionProfile: result.resolutionProfile, visibilityHistory: result.visibilityHistory };
   if (bound.treeAfter !== bound.treeBefore || bound.treeBefore !== treeNow) return finish(Verdict.STALE, { treeChanges: await describeTreeChanges(repoDir, treeNow, bound.treeAfter) });
 
   const sameFailure = result.trials.every((t) => t.outcome === 'fail') && result.signatureKey === lock.red.signatureKey;
@@ -275,6 +294,9 @@ export async function verifyCase(browser, env, repoDir, id, { baseUrl, runs = 3,
       if (!hasPositiveCheck(body)) reasons.push(ReviewReason.NEGATIVE_ONLY);
       if (newLoose.length || newLooseChecks.length || changedResolutions.length) reasons.push(ReviewReason.LOCATOR_DRIFT);
       if (evaluatorChanged) reasons.push(ReviewReason.EVALUATOR_CHANGED);
+      if (serve && (!result.navigation.sameOrigin || (!evaluatorChanged && !lock.red.navigation?.sameOrigin))) {
+        reasons.push(ReviewReason.OUTSIDE_SERVICE_ORIGIN);
+      }
       if (serve && reasons.length === 0) {
         try {
           const control = await withBaseline(repoDir, lock.baselineTree, serve, async (baselineDir, baselineServe) => {
@@ -283,8 +305,8 @@ export async function verifyCase(browser, env, repoDir, id, { baseUrl, runs = 3,
           }, { signal });
           const red = control.result;
           const changed = resolutionChanges(lock.red.resolutionProfile, red.resolutionProfile);
-          const matchesLockedFailure = red.status === Status.REPRODUCED && red.signatureKey === lock.red.signatureKey && changed.length === 0;
-          record.baselineControl = { status: red.status, tally: red.tally, observed: red.observed, signatureKey: red.signatureKey, matchesLockedFailure,
+          const matchesLockedFailure = red.status === Status.REPRODUCED && red.navigation?.sameOrigin && red.signatureKey === lock.red.signatureKey && changed.length === 0;
+          record.baselineControl = { status: red.status, trace: traceTrials(red), navigation: red.navigation, tally: red.tally, observed: red.observed, signatureKey: red.signatureKey, matchesLockedFailure,
             ...baselineTrialIssues(red), resolutionChanges: changed, resolutionProfile: red.resolutionProfile, visibilityHistory: red.visibilityHistory,
             runtimeInputs: control.runtimeInputs, reason: red.reason, treeChanges: red.treeChanges, durationMs: red.durationMs };
           if (signal?.aborted || red.status === Status.ABORTED) return finish(Verdict.ABORTED);
@@ -306,10 +328,8 @@ export async function verifyCase(browser, env, repoDir, id, { baseUrl, runs = 3,
     default: verdict = Verdict[result.status] ?? Verdict.FLAKY;
   }
   if ([Verdict.VERIFIED, Verdict.PASSED_UNBOUND, Verdict.NEEDS_REVIEW].includes(verdict)) {
-    const patch = await diffTrees(repoDir, lock.baselineTree, bound.treeAfter);
+    patch = await diffTrees(repoDir, lock.baselineTree, bound.treeAfter);
     record.patch = { sha256: createHash('sha256').update(patch).digest('hex'), bytes: Buffer.byteLength(patch), stat: await diffStat(repoDir, lock.baselineTree, bound.treeAfter) };
-    await mkdir(join(repoDir, '.buggps', 'runs'), { recursive: true });
-    await writeFile(join(repoDir, '.buggps', 'runs', `${runId}.patch`), patch);
   }
   return finish(verdict);
 }

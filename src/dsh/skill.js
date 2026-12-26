@@ -11,6 +11,13 @@ Use this when the user has a bug they can reproduce in their running web app (de
 3. Use \`expectation\`, \`observed_now\` and \`shortened_steps\` to find the cause in the application code. Fix it with your normal tools. A shorter path is not proven minimal or causal.
 4. Call **buggps_verify** with the case_id. When the user requested a repair, NO_CODE_CHANGE is a baseline checkpoint: continue with step 3, edit application source and verify again. Repeat 3–4 for STILL_FAILING or DIFFERENT_FAILURE. Report other verdicts according to their next action; a review verdict does not authorize changing the case. When the user requested verification only, report NO_CODE_CHANGE without making extra edits.
 
+Reading saved evidence
+
+- For a status question, call **buggps_status** with the relevant \`case_id\`. The default summary omits application text. Only request \`include_details: true\` for a single case if the user needs its original values and it is appropriate to share them with the model.
+- An OK status means the lookup completed. Require \`gate.passed\` and \`latest.current_verified\` before relying on a saved result. A status lookup is historical and does not run a new verification.
+- An old evaluator needs a new lock on the original code under a fresh ID. Keep the previous case. For an origin change, review redirects and the service URL. Confirm the current server configuration is trusted before executing it.
+- For a portable, value-free history, use the standalone CLI \`buggps report --id ID --out report.html\` in the project. Use an unused output name. The report does not check the current working tree.
+
 Rules:
 - Keep the recorded source, captureVersion, capturedChecks and expectedFrom unchanged. Legacy recordings, capture issues or a mismatch with the captured original state need a new recording; never add a version field or rewrite observations to bypass validation.
 - Tool text marked \`output_preview: abbreviated\` is a preview. Read the referenced draft, run_record or patch_file, or the saved case under \`.buggps/cases/<case_id>/\`, when more detail is needed. Never reconstruct a test or adopt a patch from abbreviated text; complete structured values and saved evidence remain unchanged.

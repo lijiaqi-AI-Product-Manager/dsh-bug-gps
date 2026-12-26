@@ -89,9 +89,9 @@ export async function resolveTarget(page, target, { timeoutMs = 2000, signal, pr
   const deadline = started + timeoutMs;
   let lastCounts = [];
   let scopeCounts = [];
-  const fallbackReady = () => timeoutMs <= 0 || Date.now() - started >= PREFERRED_MATCH_MS || Date.now() + 50 >= deadline;
-  for (;;) {
-    const finalProbe = timeoutMs <= 0 || Date.now() >= deadline;
+  // Freeze the policy across each scan. A slow count must not cause the
+  // substring pass to run on a stricter set of deferred exact candidates.
+  const scan = async (ready) => {
     if (signal?.aborted) return { ok: false, reason: 'aborted' };
     lastCounts = [];
     scopeCounts = [];
@@ -112,7 +112,6 @@ export async function resolveTarget(page, target, { timeoutMs = 2000, signal, pr
       const n = await loc.count();
       lastCounts.push(n);
       if (signal?.aborted) return { ok: false, reason: 'aborted' };
-      const ready = fallbackReady();
       if (n === 1 && (!preferRecordedOrder || !pendingCandidate || ready)
         && (c.within || !pendingScopes.has(withoutScope(c)) || ready)) return { ok: true, locator: loc, used: c };
       if (n !== 1) pendingCandidate = true;
@@ -120,8 +119,7 @@ export async function resolveTarget(page, target, { timeoutMs = 2000, signal, pr
     }
     // Weaker fallback: a recorded role name that is a substring of the real accessible name
     // (e.g. icon labels prepended). Still must be unique.
-    const looseAllowed = fallbackReady();
-    for (const c of looseAllowed ? candidates : []) {
+    for (const c of ready ? candidates : []) {
       if (c.by !== 'role' || !c.name || c.nameWithChild) continue;
       if (signal?.aborted) return { ok: false, reason: 'aborted' };
       const scope = targetScope(page, c);
@@ -131,10 +129,27 @@ export async function resolveTarget(page, target, { timeoutMs = 2000, signal, pr
       if (signal?.aborted) return { ok: false, reason: 'aborted' };
       if (n === 1) return { ok: true, locator: loc, used: { ...c, loose: true } };
     }
+  };
+  for (;;) {
+    const sample = Date.now();
+    const finalProbe = timeoutMs <= 0 || sample >= deadline;
+    const ready = finalProbe || sample - started >= PREFERRED_MATCH_MS || sample + 50 >= deadline;
+    let result = await scan(ready);
+    if (result?.used?.loose && preferRecordedOrder && timeoutMs > 0) {
+      // Hydration can finish between the exact and substring queries. Recheck
+      // all candidates once before an action, without extending the deadline.
+      const confirmed = await scan(true);
+      if (confirmed?.used?.loose && canonicalJson(confirmed.used) !== canonicalJson(result.used)) {
+        return { ok: false, reason: 'ambiguous', counts: lastCounts, scopeCounts };
+      }
+      result = confirmed;
+    }
+    if (result) return result;
     const remaining = deadline - Date.now();
     if (finalProbe) break;
     // A late timer must not discard an exact candidate deferred on the previous pass.
     // Recheck once at the deadline without adding another wait.
+    if (!ready && (remaining <= 50 || timeoutMs - remaining >= PREFERRED_MATCH_MS)) continue;
     if (remaining > 0) await page.waitForTimeout(Math.min(50, remaining));
   }
   if (signal?.aborted) return { ok: false, reason: 'aborted' };

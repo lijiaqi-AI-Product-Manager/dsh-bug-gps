@@ -1,5 +1,6 @@
 // Runs a case k times and classifies the result. Only k/k failures with one identical
 // signature count as REPRODUCED; anything mixed is FLAKY, never a reproduction.
+import { navigationEvidence } from './navigation.js';
 import { runTrial } from './replay.js';
 import { DEFAULT_OBSERVE_MS, signatureKey, validateCase } from './oracle.js';
 import { mergeResolutionProfiles } from './canonical.js';
@@ -85,6 +86,7 @@ function summarize(status, trials, started, match = 'strict') {
   return {
     status,
     runs: trials.length,
+    navigation: navigationEvidence(trials),
     tally,
     signature: status === Status.REPRODUCED ? firstFail.signature : null,
     signatureKey: status === Status.REPRODUCED ? signatureKey(firstFail.signature, match) : null,
