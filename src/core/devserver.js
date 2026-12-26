@@ -1,10 +1,10 @@
 // Starts an owned dev server, using the host's process range when available. The local
 // fallback confirms shutdown and reports a blocked environment if descendants remain.
 import { spawn, execFile } from 'node:child_process';
-import { EnvBlockedError } from './errors.js';
+import { EnvBlockedError, TestDefinitionError } from './errors.js';
 import { originLabel, serverStatus, servicePortBusy } from './probe.js';
 import { childEnvironment } from './secrets.js';
-import { hostCommand } from './host-command.js';
+import { hostCommand, localCommand } from './host-command.js';
 
 export async function startDevServer({ cwd, argv, url, readyTimeoutMs = 60_000, env, logLimit = 64 * 1024, signal, subprocess }) {
   signal?.throwIfAborted();
@@ -33,8 +33,10 @@ export async function startDevServer({ cwd, argv, url, readyTimeoutMs = 60_000, 
     waitForExit = () => handle.waitForExit();
     readLog = () => [handle.collected.stdout, handle.collected.stderr].map((reader) => reader?.readFrom(0).text ?? '').join('\n').slice(-logLimit);
   } else {
-    const { cmd, args, opts } = spawnSpec(argv);
-    const child = spawn(cmd, args, { cwd, env: childEnvironment(process.env, { BROWSER: 'none' }, env), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32', ...opts });
+    const childEnv = childEnvironment(process.env, { BROWSER: 'none' }, env);
+    const [cmd, ...args] = await localCommand(argv, cwd, childEnv, signal);
+    signal?.throwIfAborted();
+    const child = spawn(cmd, args, { cwd, env: childEnv, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32' });
     pid = child.pid;
     child.stdout.on('data', append);
     child.stderr.on('data', append);
@@ -83,32 +85,32 @@ async function answers(url, timeoutMs = 1000) {
   return (await serverStatus(url, timeoutMs)) !== null;
 }
 
-// "node" runs this Node binary directly. On Windows, npm/npx/pnpm are .cmd shims that
-// child_process cannot spawn without a shell; run them through cmd.exe with each argument quoted.
-function spawnSpec(argv) {
-  const [cmd, ...args] = argv;
-  if (cmd === 'node') return { cmd: process.execPath, args, opts: {} };
-  if (process.platform === 'win32' && !/\.(exe|com)$/i.test(cmd)) {
-    const line = argv.map(quoteWin).join(' ');
-    return { cmd: process.env.ComSpec || 'cmd.exe', args: ['/d', '/s', '/c', `"${line}"`], opts: { windowsVerbatimArguments: true } };
-  }
-  return { cmd, args, opts: {} };
-}
-
-function quoteWin(a) {
-  return /^[A-Za-z0-9_\-.:/\\=@+]+$/.test(a) ? a : `"${String(a).replace(/"/g, '""')}"`;
-}
-
-/**
- * Splits a command line into argv: double or single quotes group, nothing is expanded, and a
- * backslash is an ordinary character (Windows paths).
- */
+// Quotes group parts of a token. Backslashes stay literal for Windows paths.
+// Use the explicit argv form when an argument itself contains quote marks.
 export function parseCommand(line) {
   if (Array.isArray(line)) return line.map(String);
   const out = [];
-  const re = /"([^"]*)"|'([^']*)'|(\S+)/g;
-  let m;
-  while ((m = re.exec(String(line)))) out.push(m[1] ?? m[2] ?? m[3]);
+  let token = '';
+  let quote = null;
+  let started = false;
+  for (const ch of String(line)) {
+    if (quote) {
+      if (ch === quote) quote = null;
+      else token += ch;
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+      started = true;
+    } else if (/\s/.test(ch)) {
+      if (started) out.push(token);
+      token = '';
+      started = false;
+    } else {
+      token += ch;
+      started = true;
+    }
+  }
+  if (quote) throw new TestDefinitionError('Unclosed quote in serve.command. Use an array for literal arguments.');
+  if (started) out.push(token);
   return out;
 }
 
