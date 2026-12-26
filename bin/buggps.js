@@ -2,11 +2,10 @@
 // BugGPS CLI: the same core functions the DSH tools call, plus `demo` (a ready-to-run seeded
 // project) and `doctor` (environment check).
 import { parseCommandLine, requireOption, UsageError } from '../src/cli/options.js';
-import { execFileSync, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { evidenceDirectory, writeNewFile } from '../src/core/evidence-store.js';
 import { randomUUID } from 'node:crypto';
 import { launchBrowser } from '../src/core/browser.js';
@@ -30,7 +29,7 @@ const packageIdentity = { name: packageInfo.name, version: packageInfo.version }
 
 const USAGE = `buggps <command> [options]
 
-  demo       [dir]                                                  seeded example project (git repo + ${CONFIG_FILE})
+  demo       [dir] [--run] [--lang en|zh-CN] [--runs 3]              seeded example project (git repo + ${CONFIG_FILE})
   doctor     [--repo .] [--url <dev server>]                        check node, git, browser, pnpm, dsh, serve config
   report     --id <caseId> [--repo .] [--limit 10] [--json]        historical evidence, no replay or git
              [--out report.html] [--lang en|zh-CN]                  offline HTML export
@@ -63,7 +62,12 @@ try {
   cmd = positionals[0];
   if (o.version) { console.log(o.json ? JSON.stringify(packageIdentity) : packageIdentity.version); process.exit(0); }
   if (o.help) { console.log(USAGE); process.exit(0); }
-  if (cmd === 'demo') process.exitCode = await demo(positionals[1] ?? 'buggps-demo');
+  if (cmd === 'demo') {
+    const { demo, demoText } = await import('../src/cli/demo.js');
+    const result = await demo(positionals[1] ?? 'buggps-demo', o);
+    print(demoText(result, o.lang), result);
+    process.exitCode = ['OK', 'VERIFIED'].includes(result.status) ? 0 : result.status === 'ENV_BLOCKED' ? 4 : 1;
+  }
   else if (cmd === 'doctor') process.exitCode = await doctor();
   else if (cmd === 'report') {
     const result = await caseReport(resolve(o.repo), o.id, { limit: o.limit });
@@ -207,33 +211,6 @@ async function run() {
       console.error(USAGE);
       return 64;
   }
-}
-
-/** Seeded example as its own git repo, with a serve command so verify can say VERIFIED. */
-async function demo(target) {
-  const dir = resolve(target);
-  if (existsSync(dir)) { console.error(`${dir} already exists; pass another directory`); return 64; }
-  const examples = fileURLToPath(new URL('../examples/', import.meta.url));
-  await cp(join(examples, 'cart-shop'), dir, { recursive: true });
-  await cp(join(examples, 'serve.js'), join(dir, 'serve.js'));
-  await writeFile(join(dir, 'package.json'), JSON.stringify({ name: 'buggps-demo', private: true, type: 'module', scripts: { dev: 'node serve.js . 5173' } }, null, 2));
-  await writeFile(join(dir, CONFIG_FILE), JSON.stringify({ serve: { command: ['node', 'serve.js', '.', '5180'], url: 'http://127.0.0.1:5180/' } }, null, 2));
-  await writeFile(join(dir, '.gitignore'), '.buggps/\n');
-  const git = (...args) => execFileSync('git', args, { cwd: dir, env: childEnvironment(process.env), stdio: 'pipe' });
-  git('init', '-q');
-  git('add', '-A');
-  // The demo commit is local scaffolding; fall back to a neutral identity if none is configured.
-  try { git('commit', '-q', '-m', 'BugGPS demo (seeded bugs)'); } catch { git('-c', 'user.name=buggps-demo', '-c', 'user.email=demo@buggps.invalid', 'commit', '-q', '-m', 'BugGPS demo (seeded bugs)'); }
-  print(`BugGPS demo ready: ${dir}
-
-  1. cd "${dir}" && npm run dev        (app for recording at http://127.0.0.1:5173/)
-  2. In DSH, from that folder:  用 BugGPS 修这个 bug：删掉购物车里的商品后，优惠没有重新计算。dev server 在 http://127.0.0.1:5173/
-     The agent opens a browser for you: add Apple and Banana, apply coupon SAVE10, remove Apple,
-     click 预期文本 on the total and type $18.00, then press stop.
-  3. BugGPS locks the case and verifies fixes on its own server (port 5180, from ${CONFIG_FILE}).
-
-  The example contains deliberately planted bugs (marked SEEDED BUG in app.js).`, { status: 'OK', dir });
-  return 0;
 }
 
 async function doctor() {

@@ -6,7 +6,7 @@ import { validateCaseId } from './case-id.js';
 import { TestDefinitionError } from './errors.js';
 
 export async function evidenceDirectory(repo, part, { create = false } = {}) {
-  if (!['cases', 'runs', 'drafts'].includes(part)) throw new TypeError('Invalid evidence directory');
+  if (!['cases', 'runs', 'drafts', 'reports'].includes(part)) throw new TypeError('Invalid evidence directory');
   let dir = repo;
   for (const segment of ['.buggps', part]) {
     dir = join(dir, segment);

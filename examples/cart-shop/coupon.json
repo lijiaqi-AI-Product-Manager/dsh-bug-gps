@@ -1,0 +1,17 @@
+{
+  "steps": [
+    { "action": "goto", "url": "/" },
+    { "action": "click", "target": [{ "by": "role", "role": "button", "name": "Add Apple" }] },
+    { "action": "click", "target": [{ "by": "role", "role": "button", "name": "Add Banana" }],
+      "check": { "kind": "text", "target": [{ "by": "testId", "value": "subtotal" }], "equals": "$30.00" } },
+    { "action": "fill", "target": [{ "by": "role", "role": "textbox", "name": "Coupon" }], "value": "SAVE10" },
+    { "action": "click", "target": [{ "by": "role", "role": "button", "name": "Apply coupon" }],
+      "check": { "kind": "text", "target": [{ "by": "testId", "value": "total" }], "equals": "$27.00" } },
+    { "action": "click", "target": [{ "by": "role", "role": "button", "name": "Remove Apple" }] }
+  ],
+  "expectation": { "kind": "text", "target": [{ "by": "testId", "value": "total" }], "equals": "$18.00" },
+  "also": [
+    { "kind": "text", "target": [{ "by": "testId", "value": "subtotal" }], "equals": "$20.00" },
+    { "kind": "no-page-error" }
+  ]
+}
