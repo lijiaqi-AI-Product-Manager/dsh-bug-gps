@@ -2,7 +2,7 @@
 // fallback confirms shutdown and reports a blocked environment if descendants remain.
 import { spawn, execFile } from 'node:child_process';
 import { EnvBlockedError } from './errors.js';
-import { originLabel, serverStatus } from './probe.js';
+import { originLabel, serverStatus, servicePortBusy } from './probe.js';
 import { childEnvironment } from './secrets.js';
 import { hostCommand } from './host-command.js';
 
@@ -11,7 +11,7 @@ export async function startDevServer({ cwd, argv, url, readyTimeoutMs = 60_000, 
   const label = originLabel(url);
   // Something already answering on the URL would make "ready" meaningless: replay would hit
   // that server, not ours, and the result would not belong to this code.
-  if (await answers(url)) {
+  if (await servicePortBusy(url)) {
     throw new EnvBlockedError(`something is already serving ${label}; BugGPS needs that port free to start its own server from this working tree`, 'Stop the other server or give BugGPS a different port in its serve command (e.g. vite --port 5199 --strictPort).');
   }
   signal?.throwIfAborted();
@@ -56,8 +56,8 @@ export async function startDevServer({ cwd, argv, url, readyTimeoutMs = 60_000, 
       await Promise.race([waitForExit(), new Promise((_, reject) => { timer = setTimeout(() => reject(new EnvBlockedError('owned process range did not stop', 'Inspect the task-owned server before retrying.')), 5000); })]);
     } finally { clearTimeout(timer); }
     const deadline = Date.now() + 5000;
-    while (await answers(url, 500)) {
-      if (Date.now() >= deadline) throw new EnvBlockedError(`server still answers at ${label} after stop`, 'The local runner could not confirm cleanup. Use the DSH subprocess service for commands that leave background descendants.');
+    while (await servicePortBusy(url)) {
+      if (Date.now() >= deadline) throw new EnvBlockedError(`server port is still in use at ${label} after stop`, 'The local runner could not confirm cleanup. Use the DSH subprocess service for commands that leave background descendants.');
       await new Promise((r) => setTimeout(r, 100));
     }
   })();

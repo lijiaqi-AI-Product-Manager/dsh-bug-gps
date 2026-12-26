@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { CONFIG_FILE } from '../core/config.js';
 import { killTree } from '../core/devserver.js';
 import { launchBrowser } from '../core/browser.js';
-import { originLabel, reachable, serverStatus } from '../core/probe.js';
+import { originLabel, reachable, servicePortBusy } from '../core/probe.js';
 import { childEnvironment } from '../core/secrets.js';
 
 export async function doctor(options, identity, dshRange, serveFor) {
@@ -47,8 +47,8 @@ export async function doctor(options, identity, dshRange, serveFor) {
   }
   let busy = false;
   if (serve) {
-    busy = (await serverStatus(serve.url, 1000)) !== null;
-    add('serve port is free', !busy, (busy ? 'something already answers at ' : '') + originLabel(serve.url));
+    busy = await servicePortBusy(serve.url);
+    add('serve port is free', !busy, (busy ? 'cannot bind the port at ' : '') + originLabel(serve.url));
   }
   const external = !options.url || await reachable(options.url, 3000);
   if (options.url) add('dev server for recording', external, originLabel(options.url));
