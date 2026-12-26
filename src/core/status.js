@@ -4,7 +4,7 @@ import { scanHistory, readRun } from './history.js';
 import { assessRun } from './proof.js';
 import { snapshotTree } from './snapshot.js';
 
-export async function projectStatus(repo, { caseId, signal } = {}) {
+export async function projectStatus(repo, { caseId, signal, onSelectedCase } = {}) {
   const { byCase, skippedCases, skippedRuns, orphanRuns } = await scanHistory(repo, { caseId, signal });
   const currentTree = byCase.size ? await snapshotTree(repo).catch(() => null) : null;
   const cases = [];
@@ -17,12 +17,14 @@ export async function projectStatus(repo, { caseId, signal } = {}) {
     const entry = { id, runs: count, currentVerified: false, latest: null };
     try {
       const { body, lock } = await readCasePair(repo, id);
+      if (caseId === id) onSelectedCase?.(body, lock);
       entry.steps = Array.isArray(body.steps) ? body.steps.length : null;
       entry.binding = body.serve ? 'managed' : 'external';
       if (runs.length) {
         const run = await readRun(repo, runs[0]);
         const assessment = await assessRun(repo, body, lock, run, { currentTree });
         entry.latest = {
+          evaluator: typeof run.evaluator === 'string' && /^buggps\.oracle\/v\d{1,6}$/.test(run.evaluator) ? run.evaluator : null,
           runId: run.runId, at: run.finishedAt, verdict: run.verdict, appliesToCurrentCode: assessment.applies,
           reasons: assessment.reasons, patch: assessment.patch, verificationGaps: assessment.gaps,
         };

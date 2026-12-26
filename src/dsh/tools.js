@@ -15,10 +15,8 @@ import { startRecording } from '../core/recorder.js';
 import { reproduce, Status } from '../core/reproduce.js';
 import { minimize } from '../core/minimize.js';
 import { hashCase, hashLock, loadCase, prepareLock, commitLock, normalizeServe, verifyCase, Verdict, warmupPage, withManagedServer } from '../core/caselock.js';
-import { DEFAULT_OBSERVE_MS, EVALUATOR_VERSION, hasPositiveCheck, validateCase } from '../core/oracle.js';
-import { assessRun } from '../core/proof.js';
-import { scanHistory, readRun } from '../core/history.js';
-import { snapshotTree } from '../core/snapshot.js';
+import { DEFAULT_OBSERVE_MS, hasPositiveCheck, validateCase } from '../core/oracle.js';
+import { projectStatus } from '../core/status.js';
 import { EnvBlockedError, TestDefinitionError } from '../core/errors.js';
 import { expectationLabel, stepLabel } from '../core/describe.js';
 import { CONFIG_FILE, readProjectConfig as readConfig, applyProjectConfig } from '../core/config.js';
@@ -41,7 +39,7 @@ const NEXT = {
   [Verdict.STILL_FAILING]: 'Same failure as before. Keep working on the application code. Do not touch .buggps/.',
   [Verdict.DIFFERENT_FAILURE]: 'Not fixed: the symptom changed, or a step the user recorded no longer behaves as recorded (see reason). Keep working on the application code.',
   [Verdict.NO_CODE_CHANGE]: 'No code has changed since the case was locked. For a requested repair, continue editing application source and verify again; for verification only, report the unchanged baseline.',
-  [Verdict.CASE_TAMPERED]: 'The locked case or its lock was modified, so no verdict is given. Restore .buggps/ from git, or ask the user to record again. Never edit it.',
+  [Verdict.CASE_TAMPERED]: 'The locked case or its lock was modified, so no verdict is given. Preserve the originals. Ask for a trusted backup or establish a new recording under a fresh id. Never edit the existing evidence.',
   [Verdict.STALE]: 'Files changed while verifying. Run buggps_verify again once edits are finished.',
   [Verdict.FLAKY]: 'Results differ between runs. Report this to the user; do not claim a fix.',
   [Verdict.ENV_BLOCKED]: 'The environment is not usable (browser, dev server, port or a secret input). Fix the environment; this says nothing about the code.',
@@ -316,43 +314,44 @@ export function createToolSpecs({ resolveCwd, guardActive, onProject = () => {},
 
   const status = {
     name: 'buggps_status',
-    description: 'List locked BugGPS cases in this repo with their latest verdict (and whether that verdict still applies to the current code), and check the environment (write protection, serve config, dev server, browser).',
+    description: 'Read current verification evidence and check the environment. Use gate.passed to assess the selected scope. No replay is performed.',
     parameters: {
       url: { type: 'string', description: 'Dev server URL to check (optional)' },
+      case_id: { type: 'string', description: 'Restrict saved evidence to this one case ID.' },
+      include_details: { type: 'boolean', description: 'Include original expectation and observed text for one named case only. Requires case_id. Omit for a summary.' },
       check_browser: { type: 'boolean', description: 'Also check that Edge/Chrome can be launched' },
     },
     timeoutMs: 60 * 1000,
     output: OUTPUT,
     async execute(args, exec) {
       const cwd = await projectOf(exec);
-      const history = await scanHistory(cwd, { signal: exec.signal });
-      const ids = [...history.byCase.keys()];
-      const tree = ids.length ? await snapshotTree(cwd).catch(() => null) : null;
-      const cases = [];
-      for (const id of ids) {
-        try {
-          const { body, lock } = await loadCase(cwd, id);
-          const ref = history.byCase.get(id).runs[0];
-          const r = ref && await readRun(cwd, ref);
-          const assessment = r && await assessRun(cwd, body, lock, r, { currentTree: tree });
-          const reasons = assessment?.reasons ?? [];
-          cases.push({
-            case_id: id,
-            expectation: expectationLabel(body.expectation),
-            binding: body.serve ? 'managed' : 'external',
-            before_fix: lock.red?.observed ?? null,
-            steps: body.steps.length,
-            run_count: history.byCase.get(id).count,
-            latest: r ? { run_id: r.runId, verdict: r.verdict, at: r.finishedAt, evaluator: r.evaluator ?? null,
-              applies_to_current_code: assessment.applies, current_verified: assessment.currentVerified,
-              ...(r.verdict === Verdict.VERIFIED && assessment.gaps.length ? { evidence_gaps: assessment.gaps } : {}),
-              ...(reasons.length ? { not_current_reasons: reasons } : {}) } : null,
-          });
-        } catch { cases.push({ case_id: id, error: 'unreadable' }); }
+      for (const flag of ['include_details', 'check_browser']) {
+        if (args[flag] !== undefined && typeof args[flag] !== 'boolean') throw new TestDefinitionError(flag + ' must be a boolean.');
       }
+      if (args.include_details && args.case_id === undefined) throw new TestDefinitionError('include_details requires a specific case_id.');
+      if (args.url !== undefined) httpUrl(args.url, 'url');
+      let details;
+      const history = await projectStatus(cwd, {
+        caseId: args.case_id, signal: exec.signal,
+        onSelectedCase: args.include_details ? (body, lock) => {
+          details = { expectation: expectationLabel(body.expectation), before_fix: lock.red?.observed ?? null };
+        } : undefined,
+      });
+      const cases = history.cases.map(({ id, error, binding, steps, runs, latest, currentVerified }) => {
+        if (error) return { case_id: id, error: 'unreadable' };
+        return {
+          case_id: id, binding, steps, run_count: runs, ...(id === args.case_id ? details : {}),
+          latest: latest ? {
+            run_id: latest.runId, verdict: latest.verdict, at: latest.at, evaluator: latest.evaluator,
+            applies_to_current_code: latest.appliesToCurrentCode, current_verified: currentVerified,
+            ...(latest.verdict === Verdict.VERIFIED && latest.verificationGaps.length ? { evidence_gaps: latest.verificationGaps } : {}),
+            ...(latest.reasons.length ? { not_current_reasons: latest.reasons } : {}),
+          } : null,
+        };
+      });
       let config;
       try { config = await readConfig(cwd); } catch (err) { config = { error: err.message }; }
-      const out = { status: 'OK', repo: cwd, evaluator: EVALUATOR_VERSION, write_protection: guardActive() ? 'active' : 'NOT ACTIVE', serve: config.error ? `invalid ${CONFIG_FILE}: ${config.error}` : config.serve ? `${parseServeLabel(config.serve)}` : `none (add "serve" to ${CONFIG_FILE} for VERIFIED verdicts)`, cases };
+      const out = { status: 'OK', repo: cwd, evaluator: history.evaluator, gate: history.gate, write_protection: guardActive() ? 'active' : 'NOT ACTIVE', serve: config.error ? `invalid ${CONFIG_FILE}: ${config.error}` : config.serve ? `${parseServeLabel(config.serve)}` : `none (add "serve" to ${CONFIG_FILE} for VERIFIED verdicts)`, cases };
       if (history.skippedCases || history.skippedRuns || history.orphanRuns) {
         out.history_warning = { skipped_cases: history.skippedCases, skipped_runs: history.skippedRuns, orphan_runs: history.orphanRuns,
           message: 'Only complete, readable records are listed. Review any gaps before relying on the latest result.' };
