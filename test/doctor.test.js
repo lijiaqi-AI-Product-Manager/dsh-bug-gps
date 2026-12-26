@@ -55,7 +55,7 @@ async function fixture(t) {
   return { root, tool, run };
 }
 
-for (const [version, compatible] of [['0.2.1-rc.5', true], ['v0.2.1-rc.5+fixture', true], ['0.2.1-rc.3', false], ['0.2.1-rc.50', false], ['0.2.1', false], ['unexpected output', false]]) {
+for (const [version, compatible] of [['0.2.1-rc.5', true], ['0.3.0-rc.4', true], ['v0.3.0-rc.4+release', true], ['0.3.0-rc.40', false], ['0.3.0', false], ['v0.2.1-rc.5+fixture', true], ['0.2.1-rc.3', false], ['0.2.1-rc.50', false], ['0.2.1', false], ['unexpected output', false]]) {
   test(`doctor reports host compatibility for ${version}`, { timeout: 30000 }, async (t) => {
     const f = await fixture(t);
     await f.tool('dsh', 'console.log(' + JSON.stringify(version) + ');\n');

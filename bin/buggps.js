@@ -231,7 +231,7 @@ async function doctor() {
   add('pnpm >= 10 (dsh plugin add needs it)', pnpm.ok && Boolean(pnpmVersion) && Number(pnpmVersion.split('.')[0]) >= 10, pnpmVersion ?? pnpm.reason ?? 'unrecognized version output');
   const dsh = await probeTool('dsh', ['--version']);
   const dshVersion = exactVersion(dsh.text);
-  const compatible = dsh.ok && dshVersion === packageInfo.engines.dsh;
+  const compatible = dsh.ok && packageInfo.engines.dsh.split(' || ').includes(dshVersion);
   add(`dsh (required: ${packageInfo.engines.dsh})`, compatible, dshVersion ? `${dshVersion}${compatible ? '' : `; use DSH ${packageInfo.engines.dsh}`}` : dsh.reason ?? 'unrecognized version output');
   let serve;
   try { serve = await serveFor(repo); add(`serve command (${CONFIG_FILE})`, Boolean(serve), serve ? 'configured for ' + originLabel(serve.url) : 'none: verify can say at most PASSED_UNBOUND'); } catch (err) { add(`serve command (${CONFIG_FILE})`, false, err.message); }
