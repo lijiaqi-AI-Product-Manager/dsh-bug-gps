@@ -12,6 +12,7 @@ import { startRecording } from '../src/core/recorder.js';
 import { reproduce } from '../src/core/reproduce.js';
 import { minimize } from '../src/core/minimize.js';
 import { loadCase, lockCase, normalizeServe, verifyCase } from '../src/core/caselock.js';
+import { inspectCase, inspectionText } from '../src/core/inspect.js';
 import { validateCase } from '../src/core/oracle.js';
 import { parseCaseText } from '../src/core/case-input.js';
 import { EnvBlockedError, TestDefinitionError } from '../src/core/errors.js';
@@ -25,6 +26,7 @@ const USAGE = `buggps <command> [options]
 
   demo       [dir]                                                  seeded example project (git repo + ${CONFIG_FILE})
   doctor     [--repo .] [--url <dev server>]                        check node, git, browser, pnpm, dsh, serve config
+  inspect    --case <case.json> [--repo .] [--json]               offline checks, service and input requirements
   record     --url <dev server> [--start /path] [--out case.json]   headed recording with toolbar
   reproduce  --url <url> --case <case.json> [--runs 3]
   minimize   --url <url> --case <case.json> [--out min.json] [--strategy units|ddmin] [--max-trials 80]
@@ -53,6 +55,14 @@ try {
   if (o.help) { console.log(USAGE); process.exit(0); }
   if (cmd === 'demo') process.exitCode = await demo(positionals[1] ?? 'buggps-demo');
   else if (cmd === 'doctor') process.exitCode = await doctor();
+  else if (cmd === 'inspect') {
+    const input = await loadCaseFile();
+    const repo = resolve(o.repo);
+    const config = await readProjectConfig(repo);
+    const result = inspectCase(input, config, { serve: await serveFor(repo, config) });
+    print(inspectionText(result), result);
+    process.exitCode = result.status === 'VALID' ? 0 : 4;
+  }
   else {
     if (['lock', 'reproduce', 'minimize'].includes(cmd)) {
       const input = await loadCaseFile();

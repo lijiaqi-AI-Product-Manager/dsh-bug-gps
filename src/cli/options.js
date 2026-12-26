@@ -34,9 +34,9 @@ export function parseCommandLine(args) {
   const [cmd] = positionals;
   if (values.version || values.help) return parsed;
   if (!cmd) throw new UsageError('A command is required.');
-  if (!['demo', 'doctor', 'record', 'reproduce', 'minimize', 'lock', 'verify'].includes(cmd)) throw new UsageError('Unknown command.');
+  if (!['demo', 'doctor', 'inspect', 'record', 'reproduce', 'minimize', 'lock', 'verify'].includes(cmd)) throw new UsageError('Unknown command.');
   if (positionals.length > (cmd === 'demo' ? 2 : 1)) throw new UsageError('Unexpected positional argument.');
-  if (['lock', 'reproduce', 'minimize'].includes(cmd)) requireOption(values, 'case');
+  if (['inspect', 'lock', 'reproduce', 'minimize'].includes(cmd)) requireOption(values, 'case');
   if (cmd === 'verify') requireOption(values, 'id');
   if (values.id !== undefined) validateCaseId(values.id);
   if (['record', 'reproduce', 'minimize'].includes(cmd)) requireOption(values, 'url');
