@@ -42,6 +42,13 @@ for (const lang of ['en', 'zh-CN']) {
   assert.doesNotMatch(html, /<script|<iframe|<form|file:\/\/|\/(?:home|Users|tmp)\/|\b[a-z]:[\\/]|localhost|127\.0\.0\.1|BUGGPS_SECRET_|SAVE10/i);
   assert.ok((await stat(resolve(root, 'docs/media/verification.' + lang + '.png'))).size > 1000);
 }
-assert.ok((await text('CHANGELOG.md')).includes('## ' + version + '\n'));
+const currentNotes = (await text('CHANGELOG.md')).split(/^## /m)[1];
+assert.ok(currentNotes?.startsWith(version + '\n'), 'First release heading must match package.json');
+for (const [name, body] of [
+  ['current changelog', currentNotes], ['release notes', await text('docs/release.md')],
+  ['migration guide', await text('docs/installation.md')],
+]) {
+  assert.ok(body.includes(EVALUATOR_VERSION), name + ' lacks ' + EVALUATOR_VERSION);
+}
 assert.ok((await text('docs/release.md')).includes(archive));
 console.log(`Checked ${guides.length} localized guides, ${links} local links, release notes and two offline reports.`);

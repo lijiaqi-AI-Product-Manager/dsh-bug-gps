@@ -17,7 +17,7 @@
 
 ### Migration
 
-- Keep old locks and runs. The v11 evaluator requires a fresh original failure under a new case ID. Re-record drafts that lack current capture evidence.
+- Keep old locks and runs. With `buggps.oracle/v12`, reproduce the original failure and lock it under a new case ID. Re-record drafts that lack current capture evidence.
 - The DSH status summary omits original values by default. Request `include_details: true` only for one explicit `case_id` when sharing is appropriate.
 - Replace custom Windows batch launchers with an executable or a Node entry point. Configure a trusted managed command in the project. See [installation and migration](docs/installation.md).
 
