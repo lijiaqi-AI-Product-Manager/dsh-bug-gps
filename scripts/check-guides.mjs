@@ -19,7 +19,7 @@ for (const name of [...guides, ...docs]) {
     for (const token of [
       'npm install --ignore-scripts ' + download, 'npx --no-install buggps demo cart --run',
       'npx --no-install buggps status --repo cart --id coupon --require-verified',
-      'buggps inspect ', 'buggps report ', 'buggps doctor --standalone', EVALUATOR_VERSION,
+      'buggps status --repo cart --attention --lang ', 'buggps inspect ', 'buggps report ', 'buggps doctor --standalone', EVALUATOR_VERSION,
       ...engines.dsh.split(' || '),
     ]) assert.ok(body.includes(token), name + ' lacks ' + token);
     assert.doesNotMatch(body, /dsh-bug-gps@1\.|git checkout --detach [a-f\d]{40}/, name);
@@ -39,6 +39,9 @@ for (const lang of ['en', 'zh-CN']) {
   const html = await text('docs/media/verification.' + lang + '.html');
   assert.ok(html.includes('<html lang="' + lang + '">') && html.includes(EVALUATOR_VERSION));
   assert.ok(html.includes('VERIFIED') && html.includes("default-src 'none'"));
+  assert.doesNotMatch(html, /[ \t]+$/m);
+  assert.ok(html.includes('class="trials"') && html.includes('class="guide"'), 'Outdated report sample');
+  assert.ok(html.includes('Copyright (c) 2026 Jakub Antalik'), 'Keep the source notice in standalone HTML');
   assert.doesNotMatch(html, /<script|<iframe|<form|file:\/\/|\/(?:home|Users|tmp)\/|\b[a-z]:[\\/]|localhost|127\.0\.0\.1|BUGGPS_SECRET_|SAVE10/i);
   assert.ok((await stat(resolve(root, 'docs/media/verification.' + lang + '.png'))).size > 1000);
 }
@@ -51,4 +54,8 @@ for (const [name, body] of [
   assert.ok(body.includes(EVALUATOR_VERSION), name + ' lacks ' + EVALUATOR_VERSION);
 }
 assert.ok((await text('docs/release.md')).includes(archive));
+const workflow = await text('.github/workflows/release.yml');
+assert.match(workflow, /npm:\n    if: vars\.BUGGPS_NPM_PUBLISH == 'true'\n    needs: github/);
+assert.ok(workflow.includes('cmp ./*.tgz fetched/*.tgz'));
+assert.ok(workflow.includes('sha256sum -c SHA256SUMS'));
 console.log(`Checked ${guides.length} localized guides, ${links} local links, release notes and two offline reports.`);

@@ -482,3 +482,101 @@ test('a failed acknowledgement offers an explicit incomplete draft even after a 
   assert.equal(rec.result.captureIssues.at(-1).code, 'recording-connection');
   assert.equal(rec.result.expectation.kind, 'visible');
 });
+
+test('undo works by keyboard across navigation without adding an app action', async t => {
+  const { page, rec, ui } = await begin(t);
+  await ui.locator('[data-k=visible]').click();
+  await page.locator('h1').click();
+  const undo = ui.locator('#undo');
+  await undo.waitFor();
+  await page.locator('a').click();
+  await page.getByRole('heading', { name: 'About' }).waitFor();
+  await undo.press('Enter');
+  await ui.getByText('尚未设置预期', { exact: true }).waitFor();
+  assert.deepEqual(rec.result.capturedChecks, []);
+  assert.equal(rec.result.expectation, null);
+  assert.equal(await undo.isVisible(), false);
+  await ui.locator('#finish').click();
+  await ui.locator('#continue').waitFor();
+  assert.deepEqual((await rec.stop()).map(s => s.action), ['goto', 'click']);
+});
+
+test('focus avoidance clears a fixed control without rewriting the preferred corner', async t => {
+  const { page, ui } = await begin(t);
+  await page.setViewportSize({ width: 320, height: 812 });
+  await ui.locator('#collapse').click();
+  await page.locator('#add').evaluate(button => {
+    button.style.cssText = 'position:fixed;bottom:20px;right:20px';
+    button.focus();
+  });
+  await page.waitForFunction(() => document.querySelector('#__buggps_toolbar').getBoundingClientRect().top < 20);
+  assert.equal(await page.evaluate(() => window.__buggpsToolbarState.corner), 'br');
+  assert.equal(await page.locator('#add').evaluate(button => button === document.activeElement), true);
+});
+
+for (const key of ['Enter', 'Space']) test('keyboard picker with ' + key + ' leaves app state untouched', async t => {
+  const { page, rec, ui } = await begin(t);
+  await ui.locator('[data-k=visible]').click();
+  await page.locator('#add').focus();
+  await page.keyboard.press(key);
+  await ui.locator('#undo').waitFor();
+  assert.equal(await page.locator('#total').textContent(), '0');
+  assert.equal(rec.result.expectation.kind, 'visible');
+  assert.deepEqual((await rec.stop()).map(s => s.action), ['goto']);
+});
+
+test('a test-id wrapper cannot promote a secret field or accept an invalid value target', async t => {
+  const { rec, page, ui } = await begin(t);
+  await page.evaluate(() => document.body.insertAdjacentHTML('afterbegin',
+    '<div data-testid="login"><label>PIN<input type="password" id="pin-code" value="private-fixture"></label></div>'));
+  let dialogs = 0;
+  page.on('dialog', dialog => { dialogs++; void dialog.dismiss(); });
+  for (const selector of ['#pin-code', 'h1']) {
+    await ui.locator('summary').click();
+    await ui.locator('[data-k=value]').click();
+    await page.locator(selector).click();
+    await ui.locator('#notice').waitFor();
+    assert.equal(rec.result.expectation, null);
+  }
+  assert.equal(dialogs, 0);
+  assert.doesNotMatch(await ui.innerText(), /private-fixture/);
+  assert.deepEqual((await rec.stop()).map(s => s.action), ['goto']);
+});
+test('a wrapped input remains the value target instead of its enclosing group', async t => {
+  const { rec, page, ui } = await begin(t);
+  await page.evaluate(() => document.body.insertAdjacentHTML('afterbegin',
+    '<div data-testid="group"><label>Quantity<input id="qty" value="2"></label></div>'));
+  page.on('dialog', dialog => dialog.accept('3'));
+  await ui.locator('summary').click();
+  await ui.locator('[data-k=value]').click();
+  await page.locator('#qty').click();
+  await ui.locator('#undo').waitFor();
+  assert.equal(rec.result.expectedFrom, '2');
+  assert.equal(rec.result.expectation.equals, '3');
+});
+
+test('the picker previews its actual target without mutating app styles or intercepting clicks', async t => {
+  const { rec, page, ui } = await begin(t);
+  await ui.locator('[data-k=visible]').click();
+  await page.locator('h1').hover();
+  const preview = ui.locator('#preview');
+  await preview.waitFor();
+  assert.equal(await page.locator('h1').getAttribute('style'), null);
+  assert.equal(await preview.evaluate(el => getComputedStyle(el).pointerEvents), 'none');
+  await page.locator('h1').click();
+  await ui.locator('#undo').waitFor();
+  assert.equal(await preview.isVisible(), false);
+  assert.equal(rec.result.expectation.kind, 'visible');
+});
+
+test('adding a negative check after a positive one must not ask for another positive', async t => {
+  const { page, ui } = await begin(t);
+  await ui.locator('[data-k=visible]').click();
+  await page.locator('h1').click();
+  await ui.locator('#undo').waitFor();
+  await ui.locator('summary').click();
+  await ui.locator('[data-k=no-page-error]').click();
+  await ui.getByText('已设置 2 项预期', { exact: true }).waitFor();
+  assert.match(await ui.locator('#help').innerText(), /已有正向预期/);
+  assert.doesNotMatch(await ui.innerText(), /还需标出/);
+});

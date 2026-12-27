@@ -17,7 +17,7 @@ O BugGPS funciona na linha de comando e no DeepSeek Harness. Grave o problema no
 Comece em uma pasta vazia com Node.js 20 ou superior, Git e Edge ou Chrome instalados. A CLI funciona sem o DSH.
 
 ```sh
-npm install --ignore-scripts https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/releases/download/v2.0.0/dsh-bug-gps-2.0.0.tgz
+npm install --ignore-scripts https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/releases/download/v2.1.0/dsh-bug-gps-2.1.0.tgz
 npx --no-install buggps demo cart --run --lang en
 npx --no-install buggps status --repo cart --id coupon --require-verified
 ```
@@ -38,18 +38,22 @@ npx --no-install buggps inspect --repo cart --case cart/coupon.json
 npx --no-install buggps report --repo cart --id coupon --out report.html --lang en
 ```
 
-**1.x → 2.0.0** · `buggps.oracle/v12`
+**2.1** · Selecione o alvo com Enter ou Espaço e desfaça até dez edições das expectativas. Filtre os itens pendentes no terminal ou no relatório. O avaliador da versão 2.0 foi mantido.
+
+`npx --no-install buggps status --repo cart --attention --lang en`
+
+**1.x → 2.1.0** · `buggps.oracle/v12`
 
 Preserve os casos antigos. Reproduza a falha no código original e salve o caso com um novo identificador. Após atualizar, refaça as gravações antigas. O bloqueio confere o texto, os valores e a visibilidade capturados. Ações em quadros ou outras abas deixam a gravação incompleta.
 
 ## Carregar o plugin no DSH
 
-Os testes no Windows usaram dois ambientes DSH reais sem interface gráfica e respostas de modelo predefinidas. [DSH 0.2.1-rc.5 / 0.3.0-rc.4](../host-compatibility.md) · [2.0.0](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/releases/tag/v2.0.0) · [CLI / DSH](../installation.md)
+Os testes no Windows usaram dois ambientes DSH reais sem interface gráfica e respostas de modelo predefinidas. [DSH 0.2.1-rc.5 / 0.3.0-rc.4](../host-compatibility.md) · [2.1.0](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/releases/tag/v2.1.0) · [CLI / DSH](../installation.md)
 
 Para carregar com `dsh plugin`, também é necessário **pnpm ≥10** no PATH.
 
 ```sh
-dsh plugin --profile PROFILE add "/absolute/path/dsh-bug-gps-2.0.0.tgz"
+dsh plugin --profile PROFILE add "/absolute/path/dsh-bug-gps-2.1.0.tgz"
 dsh --profile PROFILE --dump-config
 ```
 

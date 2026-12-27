@@ -77,14 +77,24 @@ try {
   const current = run('status', '--id', 'package-smoke', '--require-verified');
   assert.equal(current.gate.passed, true);
   assert.equal(current.cases[0].currentVerified, true);
+  const triage = (...args) => node([cli, 'status', '--repo', demo, '--attention', '--lang', 'zh-CN', ...args], consumer);
+  const clear = triage();
+  assert.match(clear, /待处理用例 · 0/);
+  assert.doesNotMatch(clear, /package-smoke|SAVE10/);
   const html = join(consumer, 'proof.html');
   const history = run('report', '--id', 'package-smoke', '--out', html, '--lang', 'en');
   assert.equal(history.historical, true);
   assert.equal(history.currentCodeChecked, false);
   const content = await readFile(html, 'utf8');
   assert.match(content, /VERIFIED/);
+  assert.match(content, /Trial sample/);
+  assert.match(content, /Next step/);
+  assert.match(content, /Copyright \(c\) 2026 Jakub Antalik/);
   assert.doesNotMatch(content, /SAVE10|127\.0\.0\.1|package-smoke/);
   await writeFile(appPath, original);
+  const changed = triage();
+  assert.match(changed, /待处理用例 · 1/);
+  assert.match(changed, /code-changed/);
   assert.throws(() => run('status', '--id', 'package-smoke', '--require-verified'), error => {
     const output = JSON.parse(error.stdout);
     return error.status === 1 && !output.gate.passed && output.cases[0].latest.reasons.includes('code-changed');

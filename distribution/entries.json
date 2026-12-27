@@ -1,6 +1,6 @@
 {
   "checkedOn": "2026-11-04",
-  "publication": "2.0.0 package metadata. Verify the release and npm registry independently. Catalog observations retain their original dates.",
+  "publication": "2.1.0 package metadata. Verify the release and npm registry independently. Catalog observations retain their original dates.",
   "catalogs": {
     "awesome-dsh-plugin": {
       "guide": "https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/contributing.md",
@@ -14,7 +14,7 @@
           "zh": "录制浏览器问题、固定预期，并通过独立原代码对照复核修复。"
         },
         "icon": "https://raw.githubusercontent.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/main/assets/buggps-icon.png",
-        "tarball": "https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/releases/download/v2.0.0/dsh-bug-gps-2.0.0.tgz"
+        "tarball": "https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/releases/download/v2.1.0/dsh-bug-gps-2.1.0.tgz"
       }
     },
     "1024-store": {
@@ -58,7 +58,7 @@
         "checkedAt": "2026-11-04T03:23:18.112Z",
         "starsSource": "https://api.github.com/repos/lijiaqi-AI-Product-Manager/dsh-bug-gps",
         "stars": 1,
-        "scope": "Historical 1.0.0 submission only. Its pinned source, screenshot URLs and stars have not been rechecked for 2.0.0."
+        "scope": "Historical 1.0.0 submission only. Its pinned source, screenshot URLs and stars have not been rechecked for 2.1.0."
       },
       "entry": {
         "schemaVersion": 1,

@@ -1,11 +1,11 @@
 {
   "schema": "buggps.demo/v1",
   "kind": "seeded-scripted-demo",
-  "engineCommit": "9cca92a533cd60efac67ade736b2323b2cf81494",
+  "engineCommit": "7c211bbdbc7c8aea0c25f01af080b68d0e7a6056",
   "generatorHashFormat": "utf8-lf",
   "generatorSha256": "537cd3cadb2f066213f2993b5bfd8587e6bfa30c3cb099b3d33853ff5c0373fe",
   "caseSha256": "eba0931342dfb8684ebb471847b3a859fbbe30adb5ab2e72c07abf7723f9e1c0",
-  "lockSha256": "23b64556dcde53c3b8158229d0b3b1132af287901d74f1a8910548427fc30487",
+  "lockSha256": "cb40bbc2a2bd9afba186c50b330487e630d5e527587473740fb3ca151e666b07",
   "patchSha256": "bcaf3c4cf3da541e4c6f11e5bad3909170b1fa1188c1e079bb1fd76f39022b4b",
   "caseDefinition": {
     "schema": "buggps.case/v1",
@@ -307,7 +307,7 @@
   "environment": {
     "browser": "msedge",
     "version": "159.0.4402.72",
-    "node": "v24.22.0",
+    "node": "v24.24.0",
     "platform": "win32"
   },
   "recordedSteps": 12,
@@ -331,23 +331,23 @@
       {
         "method": "poll",
         "intervalMs": 50,
-        "samples": 18,
-        "elapsedMs": 1017,
-        "maxGapMs": 64
+        "samples": 16,
+        "elapsedMs": 1012,
+        "maxGapMs": 79
       },
       {
         "method": "poll",
         "intervalMs": 50,
-        "samples": 18,
-        "elapsedMs": 1009,
-        "maxGapMs": 64
+        "samples": 17,
+        "elapsedMs": 1020,
+        "maxGapMs": 78
       },
       {
         "method": "poll",
         "intervalMs": 50,
-        "samples": 18,
-        "elapsedMs": 1013,
-        "maxGapMs": 64
+        "samples": 16,
+        "elapsedMs": 1001,
+        "maxGapMs": 93
       }
     ]
   },
@@ -362,7 +362,7 @@
           "step": null,
           "check": 1,
           "late": false,
-          "ms": 1367
+          "ms": 1301
         },
         {
           "run": 2,
@@ -370,7 +370,7 @@
           "step": null,
           "check": 1,
           "late": false,
-          "ms": 1444
+          "ms": 1286
         },
         {
           "run": 3,
@@ -378,40 +378,40 @@
           "step": null,
           "check": 1,
           "late": false,
-          "ms": 1464
+          "ms": 1911
         }
       ],
       "omitted": 0,
       "slowest": [
         {
-          "step": 5,
-          "maxMs": 115,
-          "samples": 3,
-          "meanMs": 106
-        },
-        {
           "step": 1,
-          "maxMs": 98,
+          "maxMs": 279,
           "samples": 3,
-          "meanMs": 88
+          "meanMs": 162
         },
         {
-          "step": 3,
-          "maxMs": 58,
+          "step": 5,
+          "maxMs": 89,
           "samples": 3,
-          "meanMs": 56
-        },
-        {
-          "step": 7,
-          "maxMs": 50,
-          "samples": 3,
-          "meanMs": 47
+          "meanMs": 86
         },
         {
           "step": 8,
-          "maxMs": 45,
+          "maxMs": 149,
           "samples": 3,
-          "meanMs": 43
+          "meanMs": 75
+        },
+        {
+          "step": 9,
+          "maxMs": 125,
+          "samples": 3,
+          "meanMs": 69
+        },
+        {
+          "step": 11,
+          "maxMs": 121,
+          "samples": 3,
+          "meanMs": 68
         }
       ],
       "lateFailures": 0,
@@ -470,19 +470,19 @@
     },
     "runtimeInputs": [],
     "reason": null,
-    "durationMs": 4274
+    "durationMs": 4497
   },
   "mediaSeconds": 45.6,
   "media": [
     {
       "name": "buggps-demo.gif",
-      "bytes": 358761,
-      "sha256": "b71c2450e6025e9eac9bccd2cefd684a04cf570e98a10192f968a12b52ce811f"
+      "bytes": 358353,
+      "sha256": "957760fe6afd554a8d12c69dc62062b89ec4686f91b8fd359f1dafd1ecc09078"
     },
     {
       "name": "buggps-demo.mp4",
-      "bytes": 541933,
-      "sha256": "335e88796aa9d8be0542d20f521b6e2b6f4c8779765d912ead8a825290e878ab"
+      "bytes": 550423,
+      "sha256": "63a379c6486930380c7491931d685f74a221e0fbae4ddcde9bd1ceda07e49b12"
     }
   ]
 }

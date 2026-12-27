@@ -1,3 +1,4 @@
+import { symbols, symbolNotice } from './symbols.js';
 import { hasPositiveCheck } from './oracle.js';
 
 const messages = {
@@ -106,6 +107,32 @@ const acknowledgementMessages = {
   'pt-BR': ['Confirmando a gravação…', 'Há eventos não confirmados. Confira a tarefa no ambiente e tente finalizar novamente.'],
 };
 for (const [language, [syncing, syncFailed]] of Object.entries(acknowledgementMessages)) Object.assign(messages[language], { syncing, syncFailed });
+const pickerLabels = {
+  'zh-CN': '点选或按回车选择 · Esc 取消', en: 'Click or press Enter · Esc cancels', ja: 'クリックか Enter で選択 · Esc で取消',
+  ko: '클릭 또는 Enter로 선택 · Esc로 취소', de: 'Klick oder Enter · Esc bricht ab', fr: 'Clic ou Entrée · Échap annule',
+  es: 'Clic o Intro · Esc cancela', 'pt-BR': 'Clique ou Enter · Esc cancela',
+};
+for (const [language, picking] of Object.entries(pickerLabels)) messages[language].picking = picking;
+const fieldLabels = {
+  'zh-CN': '请选择输入框、文本域或下拉框。', en: 'Choose an input, text area or select menu.',
+  ja: '入力欄か選択メニューを選んでください。', ko: '입력란이나 선택 메뉴를 고르세요.',
+  de: 'Eingabefeld oder Auswahlliste wählen.', fr: 'Choisissez un champ ou une liste.',
+  es: 'Elige un campo o una lista.', 'pt-BR': 'Escolha um campo ou uma lista.',
+};
+for (const [language, hint] of Object.entries(fieldLabels)) messages[language]['field-required'] = hint;
+const readyLabels = {
+  'zh-CN': '已有正向预期。核对下方条件后结束录制。', en: 'Positive check added. Review the checks before finishing.',
+  ja: '肯定条件を設定しました。終了前に条件を確認してください。', ko: '긍정 조건이 설정됐습니다. 종료 전 확인하세요.',
+  de: 'Positive Prüfung vorhanden. Vor dem Beenden prüfen.', fr: 'Contrôle positif ajouté. Vérifiez les conditions avant de terminer.',
+  es: 'Comprobación positiva añadida. Revísala antes de terminar.', 'pt-BR': 'Verificação positiva adicionada. Confira antes de terminar.',
+};
+for (const [language, ready] of Object.entries(readyLabels)) messages[language].ready = ready;
+const undoLabels = {
+  'zh-CN': '撤销上次预期', en: 'Undo last check', ja: '直前の期待を元に戻す', ko: '마지막 기댓값 취소',
+  de: 'Letzte Prüfung zurücknehmen', fr: 'Annuler le dernier contrôle',
+  es: 'Deshacer última comprobación', 'pt-BR': 'Desfazer última verificação',
+};
+for (const [language, undo] of Object.entries(undoLabels)) messages[language].undo = undo;
 export const TOOLBAR_LANGUAGES = Object.freeze(Object.keys(messages));
 
 export function recordingToolbarState(steps, result, preferences, revision, stopped = false) {
@@ -119,7 +146,25 @@ export function recordingToolbarState(steps, result, preferences, revision, stop
   };
 }
 
-function installToolbar(i18n) {
+// Prefer the saved location, then its horizontal or vertical mirror. Score
+// actual overlap in CSS pixels when no corner clears a large focused target.
+export function leastObscured(preferred, panel, focus, viewport) {
+  const opposite = corner => (corner[0] === 't' ? 'b' : 't') + corner[1];
+  const across = corner => corner[0] + (corner[1] === 'l' ? 'r' : 'l');
+  let best = preferred;
+  let score = Infinity;
+  for (const corner of [preferred, across(preferred), opposite(preferred), opposite(across(preferred))]) {
+    const x = corner[1] === 'l' ? 12 : viewport.width - panel.width - 12;
+    const y = corner[0] === 't' ? 12 : viewport.height - panel.height - 12;
+    const w = Math.min(x + panel.width, focus.right + 6) - Math.max(x, focus.left - 6);
+    const h = Math.min(y + panel.height, focus.bottom + 6) - Math.max(y, focus.top - 6);
+    if (w <= 0 || h <= 0) return corner;
+    if (w * h < score) { best = corner; score = w * h; }
+  }
+  return best;
+}
+
+function installToolbar(i18n, symbols, symbolNotice, leastObscured) {
   if (window !== window.top) return;
   const mount = () => {
     if (document.getElementById('__buggps_toolbar') || !document.body) return;
@@ -127,15 +172,68 @@ function installToolbar(i18n) {
     host.id = '__buggps_toolbar';
     host.style.cssText = 'all:initial;position:fixed;right:12px;bottom:12px;z-index:2147483647;width:min(360px,calc(100vw - 24px));display:block;color-scheme:dark';
     const root = host.attachShadow({ mode: 'open' });
-    root.innerHTML = `<style>
-      *{box-sizing:border-box}section{font:14px/1.45 system-ui,-apple-system,sans-serif;color:#f1f5f9;background:#151b26;border:1px solid #64748b;border-radius:12px;box-shadow:0 5px 24px #0005;padding:12px;width:100%;max-height:calc(100dvh - 24px);overflow:auto}
-      header{display:flex;gap:8px;align-items:center}.brand{flex:1;min-width:0}strong{font-size:15px}#status{display:block;font-size:12px;color:#cbd5e1;overflow-wrap:anywhere}button,select,summary{font:inherit;min-height:44px;border-radius:7px}button,select{color:inherit;background:#243044;border:1px solid #64748b;padding:8px;cursor:pointer}button{min-width:44px;overflow-wrap:anywhere}button:hover,summary:hover{background:#34445d}button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #a5b4fc;outline-offset:2px}button[aria-pressed=true]{background:#1847a0;border-color:#93c5fd}button:disabled,select:disabled{opacity:.55;cursor:default}select{max-width:110px;width:110px}#collapse,#finish-mini,#cancel-mini,#move-mini{flex:0 0 44px;width:44px}p{margin:8px 0}.hint,.counts{font-size:12px;color:#cbd5e1}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}summary{padding:10px 4px;cursor:pointer}ul{margin:6px 0;padding-left:20px}li{overflow-wrap:anywhere}#checks{font-size:13px}.notice{color:#bfdbfe}#issues,#warning{border:1px solid #e6ae48;border-radius:7px;background:#382b14;color:#ffe3a1;padding:8px;font-size:13px}#warning .grid{grid-template-columns:1fr}footer{display:flex;gap:8px;margin-top:8px}footer button{flex:1}#finish,#finish-mini,#incomplete{background:#762d35;border-color:#e2999f}#finish:hover,#finish-mini:hover,#incomplete:hover{background:#903945}[hidden]{display:none!important}#cancel{background:#243044}#no-error-set{color:#ffe3a1}
+    root.innerHTML = `${symbolNotice}<style>
+      *{box-sizing:border-box}
+      section{font:14px/1.45 system-ui,-apple-system,"Microsoft YaHei",sans-serif;color:#f4f9fa;background:#122529;
+        border:1px solid #537074;border-radius:16px;box-shadow:0 8px 30px #0004;padding:12px;width:100%;
+        overflow-wrap:anywhere;max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain}
+      header,.check-title,footer,summary,.brand strong{display:flex;align-items:center;gap:8px}
+      .brand{flex:1;min-width:0}
+      strong{font-size:15px}
+      .brand strong{letter-spacing:-.25px}
+      .brand strong:before{content:"";display:block;background:#ff9581;width:9px;height:9px;border-radius:50%;flex:none}
+      section[data-state=ready] .brand strong:before{background:#64dfbe}
+      section[data-state=issue] .brand strong:before{background:#ffcf72;border-radius:1px;transform:rotate(45deg)}
+      section[data-state=stopped] .brand strong:before{background:#9ab2b6;border-radius:0}
+      #status{display:block;color:#cee1e3;font-size:12px;margin-top:2px}
+      button,select,summary{font:inherit;min-height:44px;border-radius:9px;cursor:pointer}
+      button,select{color:inherit;background:#213a3f;border:1px solid #627d81;padding:8px}
+      button{min-width:44px;overflow-wrap:anywhere}
+      button:hover,summary:hover{background:#324e54}
+      :focus-visible{outline:3px solid #9ce8ff;outline-offset:2px}
+      button[aria-pressed=true]{background:#255a55;border-color:#85ddc9}
+      :disabled{opacity:.6;cursor:default}
+      select{max-width:110px;width:110px}
+      #collapse,#finish-mini,#cancel-mini,#move-mini{flex:0 0 44px;width:44px;font-size:18px}
+      p{margin:6px 0}
+      .hint,.counts{font-size:13px;color:#c2d7db}
+      .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}
+      #capture-actions button{display:flex;align-items:center;justify-content:center;gap:6px;font-weight:650;color:#dafff2;background:#18453e;border-color:#4f9c8b}
+      #capture-actions button:hover{background:#235d53}
+      svg{flex:none}
+      summary{font-size:13px;padding:6px;color:#cde6e7;list-style:none;gap:6px}
+      summary::-webkit-details-marker{display:none}
+      summary svg:last-child{margin-left:auto}
+      details[open] summary svg:last-child{transform:rotate(90deg)}
+      #checks{font-size:13px;border-top:1px solid #365054;margin-top:4px;padding-top:4px}
+      .check-title{justify-content:space-between}
+      .check-title strong{min-width:0}
+      #undo{max-width:56%;padding:3px 5px;background:none;color:#98e4d6;text-decoration:underline;text-underline-offset:3px;border:0}
+      #undo:hover{background:#314c50}
+      ul{list-style:none;padding:0;margin:6px 0}
+      li{display:flex;align-items:start;gap:6px;color:#dbfcf4}
+      li svg{color:#7be5c0}
+      .notice{color:#c9effe}
+      #issues,#warning{border:1px solid #e6ae48;border-radius:8px;background:#382b14;color:#ffe3a1;padding:8px;font-size:13px}
+      #warning .grid{grid-template-columns:1fr}
+      footer{margin-top:8px;align-items:stretch}
+      footer button{flex:1}
+      #finish,#finish-mini{background:#a0ebd7;color:#0b322b;border-color:transparent;font-weight:700}
+      section:not([data-state=ready]) :is(#finish,#finish-mini){background:#244247;color:#eefafb;border-color:#709498}
+      section[data-state=issue] :is(#finish,#finish-mini){color:#ffde96;border-color:#cb9b53}
+      #finish:hover,#finish-mini:hover{background:#bef6e8}
+      #incomplete{background:#762d35;border-color:#e2999f}
+      #incomplete:hover{background:#903945}
+      @media(forced-colors:active){button,select,#capture-actions button,#finish,#finish-mini{border:1px solid ButtonText}:focus-visible{outline-color:Highlight}}
+      #preview{position:fixed;pointer-events:none;border:3px solid #00b68c;outline:2px solid #10302a;border-radius:6px}
+      [hidden]{display:none!important}
       @media(max-width:400px){header:has(select:not([hidden])){display:grid;grid-template-columns:minmax(0,1fr) auto auto}header:has(select:not([hidden])) .brand{grid-column:1/-1}header select{width:100%;max-width:none}}
     </style>
+    <div id="preview" aria-hidden="true" hidden></div>
     <section aria-label="BugGPS"><header><div class="brand"><strong>BugGPS</strong><span id="status" role="status" aria-live="polite" aria-atomic="true"></span></div><select id="language"><option value="zh-CN">简体中文</option><option value="en">English</option><option value="ja">日本語</option><option value="ko">한국어</option><option value="de">Deutsch</option><option value="fr">Français</option><option value="es">Español</option><option value="pt-BR">Português (BR)</option></select><button id="move-mini" hidden></button><button id="cancel-mini" hidden>×</button><button id="finish-mini" hidden>■</button><button id="collapse" aria-controls="body" aria-expanded="true">⌄</button></header>
-      <div id="body"><p id="help" class="hint"></p><div id="capture-actions" class="grid"><button data-k="text"></button><button data-k="visible"></button></div>
-      <details id="extra-controls"><summary id="more"></summary><div class="grid"><button data-k="value"></button><button data-k="hidden"></button><button data-k="no-page-error"></button><button data-k="checkpoint"></button><button id="pin"></button><button id="move"></button></div></details>
-      <div id="checks"><strong id="summary"></strong><p id="expectations"></p><ul id="check-list"></ul><p id="remaining" class="hint" hidden></p><p id="counts" class="counts"></p></div>
+      <div id="body"><p id="help" class="hint"></p><div id="capture-actions" class="grid"><button data-k="text">${symbols.plus}<span></span></button><button data-k="visible">${symbols.review}<span></span></button></div>
+      <details id="extra-controls"><summary>${symbols.dots}<span id="more"></span>${symbols.next}</summary><div class="grid"><button data-k="value"></button><button data-k="hidden"></button><button data-k="no-page-error"></button><button data-k="checkpoint"></button><button id="pin"></button><button id="move"></button></div></details>
+      <div id="checks"><div class="check-title"><strong id="summary"></strong><button id="undo" hidden></button></div><p id="expectations"></p><ul id="check-list"></ul><p id="remaining" class="hint" hidden></p><p id="counts" class="counts"></p></div>
       <p id="notice" class="notice" hidden></p><button id="keep-unsynced" hidden></button><p id="issues" role="alert" hidden></p>
       <div id="warning" role="alert" hidden><p id="missing"></p><div class="grid"><button id="continue"></button><button id="incomplete"></button></div></div>
       <footer id="actions-footer"><button id="cancel" hidden></button><button id="finish"></button></footer></div>
@@ -146,6 +244,7 @@ function installToolbar(i18n) {
     let notice = null;
     let warning = false;
     let finishing = false;
+    let undoing = false;
     let pickerCollapsed = false;
     let preferenceRequest = 0;
     const newDocumentId = () => globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
@@ -161,12 +260,44 @@ function installToolbar(i18n) {
       return value.replace(/\{(\w+)\}/g, (_, name) => String(args[name] ?? ''));
     };
     const text = (node, value) => { if (node.textContent !== value) node.textContent = value; };
-    const label = (node, key) => { const value = tr(key); text(node, value); node.title = value; };
+    const label = (node, key) => { const value = tr(key); text(node.querySelector('span') ?? node, value); node.title = value; };
+    let temporaryCorner;
+    const position = () => {
+      const corner = temporaryCorner ?? state.corner;
+      const left = corner.endsWith('l'); const top = corner.startsWith('t');
+      host.style.left = left ? '12px' : ''; host.style.right = left ? '' : '12px';
+      host.style.top = top ? '12px' : ''; host.style.bottom = top ? '' : '12px';
+    };
+    document.addEventListener('focusin', event => {
+      if (event.target === host || !(event.target instanceof Element)) return;
+      const target = event.target;
+      requestAnimationFrame(() => {
+        if (target !== document.activeElement || !target.isConnected || state.stopped) return;
+        temporaryCorner = leastObscured(state.corner, host.getBoundingClientRect(),
+          target.getBoundingClientRect(), { width: innerWidth, height: innerHeight });
+        position();
+      });
+    }, true);
+    const preview = el('preview');
+    window.__buggpsPreviewTarget = target => {
+      preview.hidden = true;
+      if (!target || !window.__buggpsPickKind) return;
+      const box = target.getBoundingClientRect();
+      if (!box.width || !box.height) return;
+      Object.assign(preview.style, {
+        left: box.left - 3 + 'px', top: box.top - 3 + 'px', width: box.width + 6 + 'px', height: box.height + 6 + 'px',
+      });
+      preview.hidden = false;
+    };
+    window.addEventListener('resize', () => { preview.hidden = true; });
     const render = () => {
       const picking = Boolean(window.__buggpsPickKind);
+      if (!picking) preview.hidden = true;
       const status = state.stopped ? tr('stopped') : finishing ? tr('syncing') : picking ? tr('picking') : state.issueCount ? tr('issueShort', { n: state.issueCount }) : notice ? tr(notice) : tr('recording');
       text(el('status'), status + ' · ' + tr('steps', { n: state.stepCount }));
-      root.querySelector('section').lang = state.language;
+      const section = root.querySelector('section');
+      section.lang = state.language;
+      section.dataset.state = state.stopped ? 'stopped' : warning || state.issueCount ? 'issue' : state.positive ? 'ready' : 'recording';
       el('language').value = state.language;
       el('language').setAttribute('aria-label', tr('language'));
       el('language').hidden = state.collapsed;
@@ -178,7 +309,7 @@ function installToolbar(i18n) {
       move.hidden = !state.collapsed;
       move.title = tr('move');
       move.setAttribute('aria-label', move.title);
-      text(move, state.corner.startsWith('t') ? '↓' : '↑');
+      text(move, (temporaryCorner ?? state.corner).startsWith('t') ? '↓' : '↑');
       el('keep-unsynced').hidden = warning || notice !== 'syncFailed' || state.stopped;
       label(el('keep-unsynced'), 'incomplete');
       text(el('collapse'), state.collapsed ? '⌃' : '⌄');
@@ -188,7 +319,9 @@ function installToolbar(i18n) {
         el(id).setAttribute('aria-label', tr(cancel ? 'cancel' : 'finish'));
         el(id).title = tr(cancel ? 'cancel' : 'finish');
       }
-      text(el('help'), tr(picking ? window.__buggpsPickKind === 'checkpoint' ? 'checkpointHelp' : 'pickHelp' : 'help'));
+      const help = picking ? (window.__buggpsPickKind === 'checkpoint' ? 'checkpointHelp' : 'pickHelp')
+        : state.positive && !state.issueCount ? 'ready' : state.expectationCount && !state.positive ? 'missing' : 'help';
+      text(el('help'), warning ? '' : tr(help));
       for (const id of ['help', 'capture-actions', 'extra-controls', 'checks', 'actions-footer']) el(id).hidden = warning;
       for (const button of root.querySelectorAll('button[data-k]')) {
         label(button, kindKey(button.dataset.k));
@@ -199,7 +332,7 @@ function installToolbar(i18n) {
       text(el('expectations'), state.expectationCount ? tr(state.expectationCount === 1 ? 'expectationOne' : 'expectations', { n: state.expectationCount }) : tr('noExpectation'));
       const entries = state.checks.map((check) => tr(kindKey(check.kind)) + (check.equals === undefined ? '' : ': ' + check.equals));
       if (el('check-list').dataset.value !== JSON.stringify(entries)) {
-        el('check-list').replaceChildren(...entries.map((entry) => { const item = document.createElement('li'); item.textContent = entry; return item; }));
+        el('check-list').replaceChildren(...entries.map((entry) => { const item = document.createElement('li'); item.innerHTML = symbols.check; item.append(document.createTextNode(entry)); return item; }));
         el('check-list').dataset.value = JSON.stringify(entries);
       }
       el('remaining').hidden = state.expectationCount <= entries.length;
@@ -207,14 +340,15 @@ function installToolbar(i18n) {
       text(el('counts'), tr('checkpoints', { n: state.checkpointCount }) + ' · ' + tr('pins', { n: state.pinCount }));
       el('issues').hidden = !state.issueCount || warning;
       text(el('issues'), tr('issues', { n: state.issueCount }));
-      el('notice').hidden = !notice || warning;
+      el('notice').hidden = !notice || warning || ['expectation-set', 'checkpoint-set', 'key-set', 'no-error-set'].includes(notice);
       if (notice) text(el('notice'), tr(notice));
       el('warning').hidden = !warning;
       text(el('missing'), warning ? tr(state.issueCount ? 'unsupported-input' : 'missing') : '');
-      const left = state.corner.endsWith('l'); const top = state.corner.startsWith('t');
-      host.style.left = left ? '12px' : ''; host.style.right = left ? '' : '12px';
-      host.style.top = top ? '12px' : ''; host.style.bottom = top ? '' : '12px';
+      position();
       for (const control of root.querySelectorAll('button,select')) control.disabled = state.stopped || finishing;
+      label(el('undo'), 'undo');
+      el('undo').hidden = !state.canUndo;
+      el('undo').disabled = undoing || picking || state.stopped || finishing;
       el('pin').disabled = state.stopped || finishing || state.stepCount <= 1;
     };
     const update = (view) => {
@@ -253,12 +387,12 @@ function installToolbar(i18n) {
     window.__buggpsSelectionChanged = render;
     window.__buggpsFormatMessage = tr;
     window.__buggpsToast = (code) => {
-      if (pickerCollapsed && ['expectation-set', 'checkpoint-set', 'selection-cancelled', 'secret-refused'].includes(code)) {
+      if (pickerCollapsed && ['expectation-set', 'checkpoint-set', 'selection-cancelled', 'secret-refused', 'field-required'].includes(code)) {
         pickerCollapsed = false; state.collapsed = false;
         void submit({ type: 'toolbar', collapsed: false });
       }
       notice = code; render();
-      if (['expectation-set', 'checkpoint-set', 'selection-cancelled', 'secret-refused'].includes(code)) window.__buggpsRestoreApplicationFocus?.();
+      if (['expectation-set', 'checkpoint-set', 'selection-cancelled', 'secret-refused', 'field-required'].includes(code)) window.__buggpsRestoreApplicationFocus?.();
     };
     const closeChoices = () => {
       root.querySelector('details').open = false;
@@ -324,16 +458,27 @@ function installToolbar(i18n) {
     // A bottom sheet or a fixed submit button can remain underneath even
     // the compact picker. Jump directly to the opposite vertical edge.
     el('move-mini').addEventListener('click', () => {
-      state.corner = (state.corner.startsWith('t') ? 'b' : 't') + state.corner[1];
+      const current = temporaryCorner ?? state.corner;
+      state.corner = (current.startsWith('t') ? 'b' : 't') + current[1];
+      temporaryCorner = undefined;
       render();
       void submit({ type: 'toolbar', corner: state.corner });
     });
-    el('move').addEventListener('click', () => { const corners = ['br', 'bl', 'tl', 'tr']; state.corner = corners[(corners.indexOf(state.corner) + 1) % corners.length]; render(); void submit({ type: 'toolbar', corner: state.corner }); });
+    el('move').addEventListener('click', () => { const corners = ['br', 'bl', 'tl', 'tr']; state.corner = corners[(corners.indexOf(temporaryCorner ?? state.corner) + 1) % corners.length]; temporaryCorner = undefined; render(); void submit({ type: 'toolbar', corner: state.corner }); });
+    el('undo').addEventListener('click', async () => {
+      if (!state.canUndo || undoing || finishing || state.stopped) return;
+      undoing = true; notice = null; render();
+      await submit({ type: 'undo-expectation', checkRevision: state.checkRevision, documentId });
+      undoing = false; render();
+      if (!finishing && !state.stopped && !document.activeElement?.matches('input,textarea,button,a,select,[contenteditable]')) {
+        (state.canUndo ? el('undo') : root.querySelector('button[data-k="text"]')).focus();
+      }
+    });
     el('pin').addEventListener('click', () => { void submit({ type: 'pin' }); notice = 'key-set'; render(); closeChoices(); });
     for (const button of root.querySelectorAll('button[data-k]')) button.addEventListener('click', () => {
       notice = null; warning = false;
       if (button.dataset.k === 'no-page-error') {
-        window.__buggpsPickKind = null; void submit({ type: 'expect', expectation: { kind: 'no-page-error' } }); notice = 'no-error-set';
+        window.__buggpsPickKind = null; void submit({ type: 'expect', expectation: { kind: 'no-page-error' } }); notice = state.positive ? 'expectation-set' : 'no-error-set';
       } else {
         window.__buggpsPickKind = button.dataset.k;
         pickerCollapsed = !state.collapsed;
@@ -365,4 +510,4 @@ function installToolbar(i18n) {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount, { once: true }); else mount();
 }
 
-export const TOOLBAR_SCRIPT = '(' + installToolbar.toString() + ')(' + JSON.stringify(messages) + ');';
+export const TOOLBAR_SCRIPT = '(' + installToolbar.toString() + ')(' + [messages, symbols, symbolNotice].map(value => JSON.stringify(value)).join(',') + ',' + leastObscured.toString() + ');';

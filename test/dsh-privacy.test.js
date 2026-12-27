@@ -58,3 +58,20 @@ test('DSH and CLI both reject incomplete history even if the last visible verdic
   assert.deepEqual(value.gate, (await projectStatus(repo, { caseId: 'coupon' })).gate);
   assert.match(status.render(value), /incomplete-history/);
 });
+
+test('DSH attention_only narrows the list, never the evidence gate or consent boundary', async t => {
+  const { repo, tree } = await verifiedRepo(t);
+  const extra = verifiedPair(tree, 'waiting');
+  await saveCasePair(repo, extra.body, extra.lock);
+  const status = tool(repo);
+  const filtered = await status.read({ attention_only: true });
+  assert.deepEqual(filtered.scope, { total: 2, unresolved: 1, attention_only: true });
+  assert.deepEqual(filtered.cases.map(c => c.case_id), ['waiting']);
+  assert.match(filtered.cases[0].next, /Verify/);
+  assert.deepEqual(filtered.gate, (await projectStatus(repo)).gate);
+  assert.ok(!JSON.stringify(filtered).includes(privateText));
+  const one = await status.read({ attention_only: true, case_id: 'coupon', include_details: true });
+  assert.equal(one.gate.passed, true);
+  assert.deepEqual(one.cases, []);
+  assert.equal((await status.read({ attention_only: 'true' })).status, 'TEST_INVALID');
+});

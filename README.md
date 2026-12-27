@@ -17,7 +17,7 @@
 准备 Node.js ≥20、Git 和已安装的浏览器。在空目录打开终端，运行以下命令。
 
 ```sh
-npm install --ignore-scripts https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/releases/download/v2.0.0/dsh-bug-gps-2.0.0.tgz
+npm install --ignore-scripts https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/releases/download/v2.1.0/dsh-bug-gps-2.1.0.tgz
 npx --no-install buggps demo cart --run --lang zh-CN
 npx --no-install buggps status --repo cart --id coupon --require-verified
 ```
@@ -29,6 +29,12 @@ npx --no-install buggps status --repo cart --id coupon --require-verified
 ![BugGPS 演示：录制 bug → 锁定 → 错误修复被驳回 → 真修复通过](docs/media/buggps-demo.gif)
 
 <sub>演示由脚本操作仓库自带的植入 bug 示例，并应用预置的错误和正确修改。页面与工具结果来自实际运行，采用关键帧剪辑；片长不代表任务耗时。结果卡片为演示排版，光标与字幕叠加。查看 [本次场景与运行摘要](docs/media/demo-run.json)；真实 DSH 集成另见测试说明。重新生成：`npm run demo:gif`（需要 ffmpeg）。也有 [MP4 版本](docs/media/buggps-demo.mp4)。</sub>
+
+## 在 2.1 中定位问题
+
+- 录制时先选一种检查，再点页面目标，也可以把焦点移到目标上按 Enter 或空格。按 Esc 取消选取。误设预期时点「撤销上次预期」，最多撤销十次，仅影响本次录制的最终预期。应用操作、检查点和录制问题照常保留。
+- 用 `npx --no-install buggps status --repo cart --attention --lang zh-CN` 只看待处理用例。加上 `--require-verified` 后，退出码仍取决于完整选定范围。`--json` 保留所有用例，与 `--attention` 分开使用。DSH 可向 `buggps_status` 传入 `attention_only: true`。
+- 报告中的「失败」要结合阶段看。原代码对照应复现同一个问题，候选代码应全部通过。检查样本中的迟发失败、步骤、断言和计时次数。有多种结果时可只看待复核的记录，打印时仍保留本次导出的所有记录。
 
 ## 检查自己的项目
 
@@ -126,14 +132,18 @@ ChartDB 的 DBML 导入曾将 GIN 索引显示为默认 B-tree。DSH 0.2.1-rc.5 
 
 ## 接入 DeepSeek Harness
 
-独立 CLI 无需安装 DSH 或 pnpm。使用插件时，Windows 上验证过的宿主为 **0.2.1-rc.5** 和 **0.3.0-rc.4**，精确版本和 Node 要求见[宿主兼容记录](docs/host-compatibility.md)。准备 PATH 中的 pnpm ≥10，下载 [2.0.0 安装包](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/releases/tag/v2.0.0)，将下方路径替换为文件的绝对路径。
+独立 CLI 无需安装 DSH 或 pnpm。使用插件时，Windows 上验证过的宿主为 **0.2.1-rc.5** 和 **0.3.0-rc.4**，精确版本和 Node 要求见[宿主兼容记录](docs/host-compatibility.md)。准备 PATH 中的 pnpm ≥10，下载 [2.1.0 安装包](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/releases/tag/v2.1.0)，将下方路径替换为文件的绝对路径。
 
 ```sh
-dsh plugin --profile headless add "/absolute/path/dsh-bug-gps-2.0.0.tgz"
+dsh plugin --profile headless add "/absolute/path/dsh-bug-gps-2.1.0.tgz"
 dsh --profile headless --dump-config
 ```
 
 使用实际实例所属的 Profile，重启后在目标项目调用 `buggps_status`。配置写入和工具运行需分别检查。本版使用真实无界面宿主与脚本模型验证，桌面版入口仍需单独验收。
+
+## 从 2.0 升级
+
+保留 `.buggps/` 目录。2.1 沿用 `buggps.oracle/v12`，无需仅因这次更新重录或换锁。新版本会核对已保存的回放样本与统计是否一致。遇到 `inconsistent-trace`，请保存旧记录并重新验证。
 
 ## 从 1.x 升级
 

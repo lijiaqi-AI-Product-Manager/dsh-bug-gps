@@ -17,7 +17,7 @@ BugGPS fonctionne en ligne de commande et dans DeepSeek Harness. Enregistrez le 
 Ouvrez un dossier vide avec Node.js 20 ou plus, Git et Edge ou Chrome installés. La ligne de commande fonctionne sans DSH.
 
 ```sh
-npm install --ignore-scripts https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/releases/download/v2.0.0/dsh-bug-gps-2.0.0.tgz
+npm install --ignore-scripts https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/releases/download/v2.1.0/dsh-bug-gps-2.1.0.tgz
 npx --no-install buggps demo cart --run --lang en
 npx --no-install buggps status --repo cart --id coupon --require-verified
 ```
@@ -38,18 +38,22 @@ npx --no-install buggps inspect --repo cart --case cart/coupon.json
 npx --no-install buggps report --repo cart --id coupon --out report.html --lang en
 ```
 
-**1.x → 2.0.0** · `buggps.oracle/v12`
+**2.1** · Sélectionnez la cible avec Entrée ou Espace et annulez jusqu’à dix modifications des attentes. Filtrez les éléments à vérifier dans le terminal ou le rapport. Le moteur d’évaluation de la version 2.0 est conservé.
+
+`npx --no-install buggps status --repo cart --attention --lang en`
+
+**1.x → 2.1.0** · `buggps.oracle/v12`
 
 Conservez les anciens cas. Reproduisez le problème dans le code initial puis enregistrez le cas sous un nouvel identifiant. Après la mise à jour, recommencez les anciens enregistrements. Le verrouillage vérifie le texte, les valeurs et la visibilité capturés. Les actions dans des cadres intégrés ou d’autres onglets rendent l’enregistrement incomplet.
 
 ## Charger le plugin dans DSH
 
-Les tests sous Windows ont utilisé deux hôtes DSH réels sans interface graphique, avec des réponses prédéfinies du modèle. [DSH 0.2.1-rc.5 / 0.3.0-rc.4](../host-compatibility.md) · [2.0.0](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/releases/tag/v2.0.0) · [CLI / DSH](../installation.md)
+Les tests sous Windows ont utilisé deux hôtes DSH réels sans interface graphique, avec des réponses prédéfinies du modèle. [DSH 0.2.1-rc.5 / 0.3.0-rc.4](../host-compatibility.md) · [2.1.0](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/releases/tag/v2.1.0) · [CLI / DSH](../installation.md)
 
 Le chargement avec `dsh plugin` nécessite aussi **pnpm ≥10** dans le PATH.
 
 ```sh
-dsh plugin --profile PROFILE add "/absolute/path/dsh-bug-gps-2.0.0.tgz"
+dsh plugin --profile PROFILE add "/absolute/path/dsh-bug-gps-2.1.0.tgz"
 dsh --profile PROFILE --dump-config
 ```
 

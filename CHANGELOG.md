@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.1.0
+
+- Review the evidence and next step before accepting a historical verdict. Inconsistent saved traces no longer satisfy the verification gate. Unreadable records qualify the headline. Existing 2.0 locks retain `buggps.oracle/v12`.
+- Filter open work with `status --attention` or the DSH `attention_only` option. The gate retains its full selected scope. Status and report text now support `--lang zh-CN` and `--lang en`.
+- Compare phases, per-trial outcomes, slow-step sample counts, peaks and late failures offline. Use the review filter, dark mode or print layout without loading scripts.
+- Pick a focused element with Enter or Space. Preview a target before selecting it, undo up to ten expectation edits and keep focused controls visible where space permits. Protect nested sensitive fields before resolving parent groups.
+
 ## 2.0.0
 
 ### Run and review

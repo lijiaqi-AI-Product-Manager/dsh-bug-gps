@@ -17,7 +17,7 @@ Run BugGPS from the command line or in DeepSeek Harness. Record a failure in a b
 Start in a new folder with Node.js ≥20, Git and an installed Edge or Chrome. The standalone CLI needs no DSH account.
 
 ```sh
-npm install --ignore-scripts https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/releases/download/v2.0.0/dsh-bug-gps-2.0.0.tgz
+npm install --ignore-scripts https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/releases/download/v2.1.0/dsh-bug-gps-2.1.0.tgz
 npx --no-install buggps demo cart --run --lang en
 npx --no-install buggps status --repo cart --id coupon --require-verified
 ```
@@ -38,18 +38,22 @@ npx --no-install buggps inspect --repo cart --case cart/coupon.json
 npx --no-install buggps report --repo cart --id coupon --out report.html --lang en
 ```
 
-**1.x → 2.0.0** · `buggps.oracle/v12`
+**2.1** · Pick the focused target with Enter or Space. Undo up to ten expectation edits. Filter unresolved cases in the terminal or the exported report. Version 2.0 locks use the same evaluator.
+
+`npx --no-install buggps status --repo cart --attention --lang en`
+
+**1.x → 2.1.0** · `buggps.oracle/v12`
 
 Keep older cases. Reproduce the original failure and use a new ID to lock it with the new evaluator. After upgrading, record older browser drafts again. Locking checks the captured text, values and visibility. Actions in embedded frames or other tabs keep the draft incomplete.
 
 ## Load the plugin in DSH
 
-Windows headless checks used two real DSH hosts with a scripted model. [DSH 0.2.1-rc.5 / 0.3.0-rc.4](../host-compatibility.md) · [2.0.0](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/releases/tag/v2.0.0) · [CLI / DSH](../installation.md)
+Windows headless checks used two real DSH hosts with a scripted model. [DSH 0.2.1-rc.5 / 0.3.0-rc.4](../host-compatibility.md) · [2.1.0](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/releases/tag/v2.1.0) · [CLI / DSH](../installation.md)
 
 Loading the plugin through `dsh plugin` also requires **pnpm ≥10** on PATH.
 
 ```sh
-dsh plugin --profile PROFILE add "/absolute/path/dsh-bug-gps-2.0.0.tgz"
+dsh plugin --profile PROFILE add "/absolute/path/dsh-bug-gps-2.1.0.tgz"
 dsh --profile PROFILE --dump-config
 ```
 

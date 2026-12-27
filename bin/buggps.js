@@ -31,6 +31,7 @@ const USAGE = `buggps <command> [options]
   report     --id <caseId> [--repo .] [--limit 10] [--json]        historical evidence, no replay or git
              [--out report.html] [--lang en|zh-CN]                  offline HTML export
   status     [--repo .] [--id <caseId>] [--require-verified]        check saved evidence against the current tree
+             [--attention] [--lang en|zh-CN]                        focus on unresolved cases in terminal output
   inspect    --case <case.json> [--repo .] [--json]               offline checks, service and input requirements
   record     --url <dev server> [--start /path] [--out case.json]   headed recording with toolbar
   reproduce  --url <url> --case <case.json> [--runs 3]
@@ -73,20 +74,20 @@ try {
   }
   else if (cmd === 'report') {
     const result = await caseReport(resolve(o.repo), o.id, { limit: o.limit });
-    let message = reportText(result);
+    let message = reportText(result, o.lang);
     if (o.out) {
       const { renderReport } = await import('../src/cli/report-html.js');
       const output = resolve(o.out);
       await mkdir(dirname(output), { recursive: true });
       await writeNewFile(output, renderReport(result, o.lang));
-      message += '\nOffline report saved: ' + output;
+      message += (o.lang === 'zh-CN' ? '\n离线报告已保存至 ' : '\nOffline report saved: ') + output;
     }
     print(message, result);
     process.exitCode = 0;
   }
   else if (cmd === 'status') {
     const result = await projectStatus(resolve(o.repo), { caseId: o.id });
-    print(statusText(result), result);
+    print(statusText(result, o), result);
     process.exitCode = o['require-verified'] && !result.gate.passed ? 1 : 0;
   }
   else if (cmd === 'inspect') {

@@ -2,15 +2,15 @@
   "schema": "buggps.distribution-targets/v1",
   "rulesCheckedOn": "2026-11-04",
   "release": {
-    "version": "2.0.0",
+    "version": "2.1.0",
     "npmPublished": null,
     "defaultBranchReady": null,
     "desktopAccepted": false,
     "githubReleased": null,
-    "githubRelease": "https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/releases/tag/v2.0.0",
+    "githubRelease": "https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/releases/tag/v2.1.0",
     "scope": "Build-time snapshot. Null means pending independent verification. Check the release and package registry for current availability."
   },
-  "observation": "1.0.0 historical directory observations, with their own dates and sources. These statuses do not describe publication or desktop acceptance of 2.0.0.",
+  "observation": "1.0.0 historical directory observations, with their own dates and sources. These statuses do not describe publication or desktop acceptance of 2.1.0.",
   "previousRelease": {
     "version": "1.0.0",
     "npmPublished": true,

@@ -8,8 +8,8 @@
 :root{color-scheme:light;--ink:#102d34;--mute:#47636a;--paper:#fbfcf9;--line:#d7e0db;--teal:#006d60;--red:#ab4025;--gold:#895111;--soft:#e6f4ee}
 *{box-sizing:border-box}
 html{font:16px/1.6 system-ui,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--paper);overflow-wrap:anywhere}
-body{margin:0;border-top:5px solid var(--ink)}
-.wrap{max-width:1100px;margin:auto;padding-inline:clamp(18px,5vw,60px)}
+body{margin:0}
+.wrap{max-width:1200px;margin:auto;padding-inline:clamp(18px,5vw,60px)}
 header,footer,.row,.brand{display:flex;align-items:center;justify-content:space-between;gap:14px}
 header{min-height:76px;border-bottom:1px solid var(--line);flex-wrap:wrap;padding-block:14px}
 .brand{font-size:21px;font-weight:770;letter-spacing:-.6px;gap:9px}
@@ -19,14 +19,24 @@ a{color:var(--teal);font-weight:650;text-decoration-thickness:1px;text-underline
 code,time,.eyebrow,.number,.tag,.ordinal{font-family:ui-monospace,Consolas,"Microsoft YaHei","PingFang SC",monospace;font-variant-numeric:tabular-nums}
 .eyebrow,.tag{font-size:13px;letter-spacing:.045em;font-weight:700}
 .eyebrow{color:var(--mute);text-transform:uppercase}
-.hero{padding:clamp(32px,5vw,60px) 0 30px}
+.jump{display:inline-flex;align-items:center;min-height:44px;gap:6px;text-decoration:none}
+.jump svg{transform:rotate(90deg)}
+.jump:hover{text-decoration:underline}
+.hero{display:grid;grid-template-columns:minmax(0,2fr) minmax(240px,1fr);align-items:center;gap:24px;padding:clamp(26px,4vw,48px) 0}
+.guide{border-inline-start:3px solid var(--teal);padding:4px 0 4px 22px}
+.hero:has(.result .review) .guide{border-color:var(--gold)}
+.guide h2{display:flex;align-items:center;font-size:17px;gap:8px;margin-bottom:6px}
+.hero .guide p{font-size:16px;color:var(--ink)}
+.guide small{display:block;margin-top:8px}
+.hero .warn{grid-column:1/-1;margin:0}
 h1,h2,h3,p,ol,dl,dd{margin:0}
-h1{font-size:clamp(29px,4.6vw,52px);letter-spacing:-.033em;line-height:1.17;margin:12px 0 18px}
+h1{font-size:clamp(29px,4vw,46px);text-wrap:balance;letter-spacing:-.033em;line-height:1.17;margin:12px 0 18px}
 .verified{color:var(--teal)}
 .review{color:var(--gold)}
 .fail{color:var(--red)}
 .hero p{max-width:760px;font-size:17px;color:var(--mute)}
-.hero time{display:inline-block;margin-top:14px}
+.hero .scope,.hero time{display:inline-block;margin:10px 9px 0 0}
+.scope{font-weight:600}
 h2{font-size:22px;letter-spacing:-.02em;margin-bottom:12px}
 h3{font-size:16px;line-height:1.4}
 small,time,dt,.sub{font-size:14px;color:var(--mute)}
@@ -40,11 +50,27 @@ section+section{border-top:1px solid var(--line)}
 .track li:last-child:before{display:none}
 .track li:after{content:"";position:absolute;top:0;left:0;width:14px;height:14px;border-radius:50%;background:currentColor;box-shadow:0 0 0 6px var(--paper)}
 .track small{display:block;margin-top:4px}
+.track .pending{color:var(--mute)}
+.track .phase{display:block;margin-top:8px;font-weight:650}
+.track .tag{font-size:12px}
+.track .number{color:var(--ink)}
+.track .pending:after{background:var(--paper);border:2px dashed var(--mute);box-sizing:border-box}
+.track .review:after,.track .fail:after{border-radius:2px;transform:rotate(45deg)}
 .track h3,.track .tag{color:var(--ink)}
-.track .number{font-size:24px;font-weight:750;display:block;margin:7px 0 0}
+.track .number{font-size:21px;font-weight:720;display:block;margin:3px 0}
 .details{display:grid;grid-template-columns:1fr 1fr;gap:32px;margin-top:22px}
+.trials{margin-top:22px}
+@media screen and (min-width:900px){
+  .trials ol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px}
+}
+.trials ol{list-style:none;padding:0;margin:10px 0}
+.trials li{display:grid;grid-template-columns:44px 1fr 1fr auto;gap:12px;border-top:1px solid var(--line);align-items:center;padding:9px 0;font-size:14px}
+.trials span{color:var(--mute)}
+.trials code:last-child{text-align:right}
 ol.bars{padding:0;list-style:none;margin-top:12px}
 .bars li{display:grid;grid-template-columns:auto 1fr auto;align-items:center;column-gap:12px;margin-bottom:10px}
+.bars small{grid-column:1/-1;font-size:13px;color:var(--mute)}
+.bars small:empty{display:none}
 .rail{background:var(--line);height:7px;border-radius:6px}
 .rail b{display:block;background:var(--teal);height:100%;border-radius:6px}
 .note{padding:14px 18px;background:var(--soft);margin-top:22px;border-radius:8px}
@@ -52,6 +78,12 @@ ol.bars{padding:0;list-style:none;margin-top:12px}
 .commands code{display:inline-block;max-width:100%;font-size:.93em}
 .tallies{display:flex;flex-wrap:wrap;gap:4px 22px}
 .warn{background:#fff2d9;color:#6e420c}
+.only{display:inline-flex;align-items:center;min-height:44px;cursor:pointer;gap:12px;font-weight:600}
+.only input{margin:0 0 0 5px;width:20px;height:20px;accent-color:var(--teal)}
+.omission{margin-top:16px}
+@media screen{
+  .only:has(:checked)~#records .supported{display:none}
+}
 details{border-bottom:1px solid var(--line)}
 summary{display:grid;grid-template-columns:24px minmax(176px,1fr) 1.4fr 1fr;align-items:center;gap:12px;cursor:pointer;min-height:65px;padding:12px 2px}
 summary:hover{background:var(--soft)}
@@ -62,14 +94,25 @@ summary time{font-size:13px}
 .detail{padding:8px 10px 20px 38px}
 .detail p+p,.details p{margin-top:7px}
 footer{padding:26px 0 36px;align-items:start;font-size:13px;color:var(--mute);flex-wrap:wrap}
+@media screen and (max-width:880px){
+  .hero{grid-template-columns:minmax(0,1fr);gap:18px}
+  .guide{padding:0 0 0 14px}
+}
 @media screen and (max-width:720px){
   .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .trials li{grid-template-columns:32px minmax(0,1fr) minmax(65px,auto);gap:4px 8px}
+  .trials span{grid-column:2/-1}
+  .trials span:empty{display:none}
+  .trials code:last-child{grid-column:3;grid-row:1}
   .track,.details{grid-template-columns:minmax(0,1fr)}
-  .track li{padding:0 0 20px 32px}
+  .track li{padding:0 0 20px 29px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;align-items:center}
+  .track .number{grid-column:2;grid-row:1;font-size:18px;max-width:40vw;text-align:right}
+  .track .phase{margin-top:0;grid-column:1;grid-row:2;font-size:14px}
+  .track .tag{grid-row:3;grid-column:1/-1}
+  .track li small{margin-top:0;grid-column:2;grid-row:2;text-align:right;max-width:34vw}
   .track li:before{width:2px;height:100%;top:6px;left:6px}
   .track li:after{top:5px}
   .track li:last-child{padding-bottom:0}
-  .track .number{font-size:21px}
   .details{gap:22px}
   summary{grid-template-columns:18px minmax(0,1fr)}
   summary:before{grid-row:1/4}
@@ -79,26 +122,50 @@ footer{padding:26px 0 36px;align-items:start;font-size:13px;color:var(--mute);fl
   .hero p{font-size:16px}
   h2{font-size:20px}
 }
+@media screen and (prefers-color-scheme:dark){
+  :root{color-scheme:dark;--paper:#111b1e;--ink:#f4f8f7;--line:#364b4f;--mute:#b5c9c8;--teal:#65debc;--red:#ff9f81;--gold:#ffca84;--soft:#183833}
+  .warn{background:#3d2d1b;color:#ffdc94}
+}
+@media (forced-colors:active){
+  .track li:after,.track li:before,.rail b{forced-color-adjust:none;background:CanvasText}
+  .track li.pending:after{border-color:Canvas;background:GrayText}
+  .only:has(:focus-visible),:focus-visible{outline-color:Highlight}
+  .rail{outline:1px solid GrayText}
+}
 @media print{
-  @page{margin:12mm}
+  @page{margin:10mm}
   html{font-size:13px;line-height:1.4}
-  header,summary{min-height:0;padding-block:8px}
+  header,summary{min-height:0;padding-block:4px}
+  .brand{font-size:17px}
+  .brand svg{height:23px;width:23px}
+  .trials ol:not(:has(span:not(:empty))){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 22px}
+  .trials ol:not(:has(span:not(:empty))) li{grid-template-columns:auto 1fr auto;gap:5px}
+  .trials span:empty{display:none}
+  .guide{padding-left:12px}
+  .guide h2,.hero .guide p{font-size:13px}
   .hero h1{font-size:28px;margin-block:5px 8px}
   h2{font-size:17px;margin-bottom:5px}
   h3,.hero p,small,dt,.sub{font-size:13px}
   .track .number,dd{font-size:18px}
-  .metrics,footer{padding-block:10px}
+  .metrics,footer{padding-block:6px}
   .track,.details,.note,.hero time{margin-top:10px}
   .track li{padding-top:18px}
-  .note{padding:10px 12px}
+  .note{padding:7px 10px}
   .detail{padding:4px 0 10px}
+  .trials{margin-top:9px}
+  .trials li{font-size:12px;padding:2px 0;break-inside:avoid}
+  .trials ol{margin:3px 0}
+  .trials h3,.row,h2{break-after:avoid}
+  .track .phase,.hero time,.hero .scope{margin-top:3px}
+  .track .number{margin:0}
+  .bars small{font-size:11px}
   .bars li{margin-bottom:4px}
   body{border:0}
-  header a{display:none}
+  header .jump,.only{display:none}
   .wrap{padding:0}
-  .hero,section{padding:10px 0}
+  .hero,section{padding:7px 0}
   footer{padding:4px 0;break-before:avoid}
-  .detail p+p,.details p{margin-top:4px}
+  .detail p+p,.details p{margin-top:2px}
   details,.metrics,.track,.note,.bars{break-inside:avoid}
   details::details-content{content-visibility:visible;display:block}
   summary:before{content:"" !important}
@@ -106,46 +173,91 @@ footer{padding:26px 0 36px;align-items:start;font-size:13px;color:var(--mute);fl
   *{print-color-adjust:exact}
 }
 </style></head>
-<body><div class="wrap">
-<header><span class="brand"><svg width="30" height="32" viewBox="0 0 30 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M26 13c0 8-11 16-11 16S4 21 4 13a11 11 0 0 1 22 0Z"/><circle cx="15" cy="13" r="4"/><path d="M1 13h8m12 0h8M15 0v7"/></svg>BugGPS</span><a href="#history">查看运行记录 ↓</a></header>
-<main><div class="hero">
+<body><!--
+MIT License
+
+Copyright (c) 2026 Jakub Antalik
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+--><div class="wrap" id="top">
+<header><span class="brand"><svg width="30" height="32" viewBox="0 0 30 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M26 13c0 8-11 16-11 16S4 21 4 13a11 11 0 0 1 22 0Z"/><circle cx="15" cy="13" r="4"/><path d="M1 13h8m12 0h8M15 0v7"/></svg>BugGPS</span><a class="jump" href="#history">查看运行记录 <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M7 11L10 8L7 5" /> </svg></a></header>
+<main><div class="hero"><div class="result">
 <div class="eyebrow">修复验证记录　/　离线快照</div>
 <h1 class="verified">本次验证通过</h1>
-<p>候选代码通过了全部检查。独立运行原代码时，原来的问题再次出现。 本报告未检查当前工作区。</p>
-<time datetime="2026-12-26T09:14:04.989Z">2026-12-26 09:14:04 UTC</time>
+<p>候选代码通过了全部检查。独立运行原代码时，原来的问题再次出现。</p>
+<small class="scope">本报告未检查当前工作区。</small>
+<time datetime="2026-12-27T10:39:00.942Z">2026-12-27 10:39:00 UTC</time>
+</div>
+<aside class="guide">
+<h2><svg width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"> <polyline points="20 6 9 17 4 12" /> </svg>下一步</h2>
+<p>合并前用 status 核对当前代码。</p>
+<small>补丁一致 · <code>10bac82d2d00</code></small>
+</aside>
 
 </div>
 <dl class="metrics"><div><dt>完整步骤</dt><dd>6</dd></div><div><dt>检查点</dt><dd>2</dd></div><div><dt>观察窗口</dt><dd>1000 ms</dd></div><div><dt>运行方式</dt><dd>独立启动</dd></div></dl>
 <section><h2>最近一次验证</h2>
 <p class="sub">检查类型 · <code>text · text · no-page-error</code></p>
 <ol class="track">
-<li class="fail"><h3>锁定时的失败</h3><span class="number">3 次失败</span>
-      <span class="tag">REPRODUCED</span>
-      <small>2565 ms</small></li>
-<li class="verified"><h3>修复后的代码</h3><span class="number">3 次通过</span>
-      <span class="tag">NOT_REPRODUCED</span>
-      <small>4822 ms</small></li>
-<li class="fail"><h3>独立原代码对照</h3><span class="number">3 次失败</span>
-      <span class="tag">REPRODUCED</span>
-      <small>2882 ms</small></li></ol>
+<li class="verified"><h3>锁定时的失败</h3><span class="phase">问题已复现</span><span class="number">3 次失败</span>
+<span class="tag">REPRODUCED</span>
+      <small>4331 ms</small></li>
+<li class="verified"><h3>修复后的代码</h3><span class="phase">未复现问题</span><span class="number">3 次通过</span>
+<span class="tag">NOT_REPRODUCED</span>
+      <small>6036 ms</small></li>
+<li class="verified"><h3>独立原代码对照</h3><span class="phase">原问题再次出现</span><span class="number">3 次失败</span>
+<span class="tag">REPRODUCED</span>
+      <small>3049 ms</small></li></ol>
 
 </section>
 <section><h2>候选代码回放</h2>
-<div class="details"><div><h3>操作平均耗时</h3><ol class="bars"><li><span>步骤 1</span><span class="rail" aria-hidden="true"><b style="width:100%"></b></span><code>62 ms</code></li><li><span>步骤 2</span><span class="rail" aria-hidden="true"><b style="width:87%"></b></span><code>54 ms</code></li><li><span>步骤 5</span><span class="rail" aria-hidden="true"><b style="width:63%"></b></span><code>39 ms</code></li><li><span>步骤 3</span><span class="rail" aria-hidden="true"><b style="width:63%"></b></span><code>39 ms</code></li><li><span>步骤 6</span><span class="rail" aria-hidden="true"><b style="width:61%"></b></span><code>38 ms</code></li></ol>
+<div class="details"><div><h3>操作平均耗时</h3><ol class="bars"><li><span>步骤 1</span><span class="rail" aria-hidden="true"><b style="width:100%"></b></span><code>113 ms</code>
+      <small>峰值 129 ms · 3 次计时</small></li><li><span>步骤 2</span><span class="rail" aria-hidden="true"><b style="width:73%"></b></span><code>83 ms</code>
+      <small>峰值 102 ms · 3 次计时</small></li><li><span>步骤 6</span><span class="rail" aria-hidden="true"><b style="width:44%"></b></span><code>50 ms</code>
+      <small>峰值 81 ms · 3 次计时</small></li><li><span>步骤 3</span><span class="rail" aria-hidden="true"><b style="width:42%"></b></span><code>48 ms</code>
+      <small>峰值 55 ms · 3 次计时</small></li><li><span>步骤 5</span><span class="rail" aria-hidden="true"><b style="width:41%"></b></span><code>46 ms</code>
+      <small>峰值 51 ms · 3 次计时</small></li></ol>
 <small>只统计完成计时的操作，最多显示五步。</small></div>
 <div><h3>观察与异常</h3>
 <p>每轮最少采样 · <code>15</code></p>
-<p>最大采样间隔 · <code>120 ms</code></p>
-<p>延迟失败 · <code>0</code>　页面错误 · <code>0</code></p></div></div></section>
+<p>最大采样间隔 · <code>95 ms</code></p>
+<p>延迟失败 · <code>0</code>　页面错误 · <code>0</code></p></div></div><div class="trials"><h3>回放样本</h3><ol><li><code>#1</code>
+        <strong class="verified">通过</strong>
+        <span></span><code>2182 ms</code></li><li><code>#2</code>
+        <strong class="verified">通过</strong>
+        <span></span><code>1858 ms</code></li><li><code>#3</code>
+        <strong class="verified">通过</strong>
+        <span></span><code>1996 ms</code></li></ol>
+
+    </div></section>
 <section id="history"><div class="row"><h2>运行记录</h2><small>按完成时间倒序 · 1 / 1</small></div>
-<details open>
-      <summary><time datetime="2026-12-26T09:14:04.989Z">2026-12-26 09:14:04 UTC</time><span class="tag">VERIFIED</span>
+
+<div id="records"><details class="supported" open>
+      <summary><time datetime="2026-12-27T10:39:00.942Z">2026-12-27 10:39:00 UTC</time><span class="tag">VERIFIED</span>
       <strong class="verified">证据相符</strong></summary>
       <div class="detail"><p class="tallies"><span>候选代码 · 3 次通过</span> <span>原代码对照 · 3 次失败</span></p>
 
 
-      <p class="sub">补丁一致 · 代码树 <code>25b9c5f5f770</code> · <code>buggps.oracle/v12</code></p></div>
-    </details>
+
+      <p class="sub">补丁一致 · 代码树 <code>10bac82d2d00</code> · <code>buggps.oracle/v12</code></p></div>
+    </details></div>
+
 <div class="note commands">在受信任的原项目中运行 <code>buggps status <span>--require-verified</span></code> 核对当前代码。需要重新回放时，使用 <code>buggps verify <span>--id &lt;id&gt;</span></code></div>
 </section></main>
 <footer><span>BugGPS　/　buggps.oracle/v12</span><span>报告只反映已保存的场景与观察窗口。</span></footer></div></body></html>

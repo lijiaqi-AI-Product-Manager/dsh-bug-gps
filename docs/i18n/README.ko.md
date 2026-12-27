@@ -17,7 +17,7 @@ BugGPS는 명령줄과 DeepSeek Harness에서 사용할 수 있습니다. 브라
 Node.js 20 이상, Git, Edge 또는 Chrome을 설치하고 빈 폴더에서 시작하세요. CLI만 사용할 때는 DSH가 필요 없습니다.
 
 ```sh
-npm install --ignore-scripts https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/releases/download/v2.0.0/dsh-bug-gps-2.0.0.tgz
+npm install --ignore-scripts https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/releases/download/v2.1.0/dsh-bug-gps-2.1.0.tgz
 npx --no-install buggps demo cart --run --lang en
 npx --no-install buggps status --repo cart --id coupon --require-verified
 ```
@@ -38,18 +38,22 @@ npx --no-install buggps inspect --repo cart --case cart/coupon.json
 npx --no-install buggps report --repo cart --id coupon --out report.html --lang en
 ```
 
-**1.x → 2.0.0** · `buggps.oracle/v12`
+**2.1** · Enter 또는 스페이스로 대상을 선택하고 최근 기댓값 편집을 10회까지 취소할 수 있습니다. 터미널과 보고서에서 검토할 항목을 필터링합니다. 2.0과 같은 평가기를 사용합니다.
+
+`npx --no-install buggps status --repo cart --attention --lang en`
+
+**1.x → 2.1.0** · `buggps.oracle/v12`
 
 이전 기록은 보존하고 원래 코드에서 실패를 재현한 후 새 ID로 검증 조건을 고정하세요. 업그레이드 후에는 이전 브라우저 기록을 다시 만드세요. 잠글 때 기록한 텍스트, 입력값과 표시 상태를 확인합니다. 프레임이나 다른 탭의 작업이 있으면 미완료 기록으로 처리합니다.
 
 ## DSH에서 플러그인 로드
 
-Windows에서 실제 DSH 호스트를 헤드리스로 실행하고 스크립트로 모델 응답을 제공해 확인했습니다. [DSH 0.2.1-rc.5 / 0.3.0-rc.4](../host-compatibility.md) · [2.0.0](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/releases/tag/v2.0.0) · [CLI / DSH](../installation.md)
+Windows에서 실제 DSH 호스트를 헤드리스로 실행하고 스크립트로 모델 응답을 제공해 확인했습니다. [DSH 0.2.1-rc.5 / 0.3.0-rc.4](../host-compatibility.md) · [2.1.0](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/releases/tag/v2.1.0) · [CLI / DSH](../installation.md)
 
 `dsh plugin`으로 로드하려면 PATH에 **pnpm ≥10**도 필요합니다.
 
 ```sh
-dsh plugin --profile PROFILE add "/absolute/path/dsh-bug-gps-2.0.0.tgz"
+dsh plugin --profile PROFILE add "/absolute/path/dsh-bug-gps-2.1.0.tgz"
 dsh --profile PROFILE --dump-config
 ```
 
