@@ -16,6 +16,7 @@ import { reproduce, Status } from '../core/reproduce.js';
 import { minimize } from '../core/minimize.js';
 import { hashCase, hashLock, loadCase, prepareLock, commitLock, normalizeServe, verifyCase, Verdict, warmupPage, withManagedServer } from '../core/caselock.js';
 import { DEFAULT_OBSERVE_MS, hasPositiveCheck, validateCase } from '../core/oracle.js';
+import { nextAction } from '../core/advice.js';
 import { projectStatus } from '../core/status.js';
 import { EnvBlockedError, TestDefinitionError } from '../core/errors.js';
 import { expectationLabel, stepLabel } from '../core/describe.js';
@@ -318,6 +319,7 @@ export function createToolSpecs({ resolveCwd, guardActive, onProject = () => {},
     parameters: {
       url: { type: 'string', description: 'Dev server URL to check (optional)' },
       case_id: { type: 'string', description: 'Restrict saved evidence to this one case ID.' },
+      attention_only: { type: 'boolean', description: 'Only list unresolved cases. Gate and counts still refer to the whole selected scope.' },
       include_details: { type: 'boolean', description: 'Include original expectation and observed text for one named case only. Requires case_id. Omit for a summary.' },
       check_browser: { type: 'boolean', description: 'Also check that Edge/Chrome can be launched' },
     },
@@ -325,7 +327,7 @@ export function createToolSpecs({ resolveCwd, guardActive, onProject = () => {},
     output: OUTPUT,
     async execute(args, exec) {
       const cwd = await projectOf(exec);
-      for (const flag of ['include_details', 'check_browser']) {
+      for (const flag of ['include_details', 'check_browser', 'attention_only']) {
         if (args[flag] !== undefined && typeof args[flag] !== 'boolean') throw new TestDefinitionError(flag + ' must be a boolean.');
       }
       if (args.include_details && args.case_id === undefined) throw new TestDefinitionError('include_details requires a specific case_id.');
@@ -337,9 +339,11 @@ export function createToolSpecs({ resolveCwd, guardActive, onProject = () => {},
           details = { expectation: expectationLabel(body.expectation), before_fix: lock.red?.observed ?? null };
         } : undefined,
       });
-      const cases = history.cases.map(({ id, error, binding, steps, runs, latest, currentVerified }) => {
+      const selected = args.attention_only ? history.cases.filter(c => !c.currentVerified) : history.cases;
+      const cases = selected.map(({ id, error, binding, steps, runs, latest, currentVerified }) => {
         if (error) return { case_id: id, error: 'unreadable' };
         return {
+          ...(!currentVerified ? { next: nextAction(latest && { ...latest, gaps: latest.verificationGaps }) } : {}),
           case_id: id, binding, steps, run_count: runs, ...(id === args.case_id ? details : {}),
           latest: latest ? {
             run_id: latest.runId, verdict: latest.verdict, at: latest.at, evaluator: latest.evaluator,
@@ -352,6 +356,7 @@ export function createToolSpecs({ resolveCwd, guardActive, onProject = () => {},
       let config;
       try { config = await readConfig(cwd); } catch (err) { config = { error: err.message }; }
       const out = { status: 'OK', repo: cwd, evaluator: history.evaluator, gate: history.gate, write_protection: guardActive() ? 'active' : 'NOT ACTIVE', serve: config.error ? `invalid ${CONFIG_FILE}: ${config.error}` : config.serve ? `${parseServeLabel(config.serve)}` : `none (add "serve" to ${CONFIG_FILE} for VERIFIED verdicts)`, cases };
+      if (args.attention_only) out.scope = { total: history.cases.length, unresolved: selected.length, attention_only: true };
       if (history.skippedCases || history.skippedRuns || history.orphanRuns) {
         out.history_warning = { skipped_cases: history.skippedCases, skipped_runs: history.skippedRuns, orphan_runs: history.orphanRuns,
           message: 'Only complete, readable records are listed. Review any gaps before relying on the latest result.' };

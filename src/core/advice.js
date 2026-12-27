@@ -11,6 +11,7 @@ export function nextAction(run, language = 'en') {
   if (run.sameContract === false || run.verdict === 'CASE_TAMPERED' || has('changed-evidence', 'case-changed', 'lock-changed', 'evaluator-changed')) {
     return t('用例、锁或评估器已变。请在原代码上重新复现并锁定。', 'Review the case, lock and evaluator. Reproduce and lock the original failure again.');
   }
+  if (has('current-code-unavailable')) return t('检查 Git 工作区及读取权限，再核对当前代码。', 'Check Git and working tree access, then run status again.');
   if (has('code-changed', 'code-unbound') || run.verdict === 'STALE') {
     return t('固定候选代码，停止会改写文件的进程后重新验证。', 'Keep the candidate tree stable and rerun verification.');
   }
