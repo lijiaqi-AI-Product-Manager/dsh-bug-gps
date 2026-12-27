@@ -160,3 +160,33 @@ test('a skipped record can conceal a newer result and must qualify the headline'
   data.contract.issues.push('invalid-case');
   assert.match(reportText(data), /Check the case and lock/);
 });
+
+import { checkHistory } from '../src/core/check-history.js';
+const blank = () => ({ expectation: null, expectedFrom: null, capturedChecks: [], also: [] });
+test('undo restores the prior expected and observed values as one edit', () => {
+  const draft = blank();
+  const history = checkHistory(draft);
+  const exp = { kind: 'text', target: [{ by: 'testId', value: 'sum' }], equals: '18' };
+  history.add(exp, '17');
+  const before = structuredClone(draft);
+  history.add({ ...exp, equals: '16' }, '14');
+  history.add({ kind: 'no-page-error' });
+  assert.equal(history.undo(3), true);
+  assert.equal(history.undo(3), false);
+  assert.equal(history.undo(4), true);
+  assert.deepEqual(draft, before);
+  assert.equal(history.undo(5), true);
+  assert.deepEqual(draft, blank());
+  assert.deepEqual(history.view(), { checkRevision: 6, canUndo: false });
+});
+test('undo depth is bounded, excludes app actions and never exposes history in its view', () => {
+  const draft = blank();
+  const history = checkHistory(draft);
+  for (let i = 0; i < 50; i++) history.add({ kind: 'text', target: [], equals: String(i) }, 'private-fixture');
+  draft.captureIssues = [{ code: 'incomplete' }];
+  assert.doesNotMatch(JSON.stringify(history.view()), /private|equals/);
+  for (let i = 0; i < 10; i++) assert.equal(history.undo(history.view().checkRevision), true);
+  assert.equal(history.undo(history.view().checkRevision), false);
+  assert.equal(draft.expectation.equals, '39');
+  assert.equal(draft.captureIssues.length, 1);
+});

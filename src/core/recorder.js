@@ -6,7 +6,8 @@ import { secretName } from './secrets.js';
 import { EnvBlockedError, TestDefinitionError } from './errors.js';
 import { CODE_EDITOR_SELECTOR, MAX_EDITOR_CLIPBOARD_BYTES } from './editor-input.js';
 import { TOOLBAR_SCRIPT, TOOLBAR_LANGUAGES, recordingToolbarState } from './recording-toolbar.js';
-import { CAPTURE_VERSION, CAPTURE_STATE_KINDS } from './recording-contract.js';
+import { checkHistory } from './check-history.js';
+import { CAPTURE_VERSION } from './recording-contract.js';
 
 const RECORDER_SCRIPT = String.raw`(() => {
   if (window.__buggpsRecorderInstalled) return;
@@ -504,7 +505,8 @@ export async function startRecording(browser, { baseUrl, startPath = '/', toolba
   let stopRequested = false;
   let toolbarRevision = 0;
   const preferences = { language: 'zh-CN', collapsed: false, corner: 'br' };
-  const view = () => toolbar ? recordingToolbarState(steps, result, preferences, ++toolbarRevision, stopRequested) : null;
+  const checks = checkHistory(result);
+  const view = () => toolbar ? recordingToolbarState(steps, result, { ...preferences, ...checks.view() }, ++toolbarRevision, stopRequested) : null;
   const recordEvent = (ev) => {
     if (!recordingActive || !ev) return;
     if (ev?.type === 'toolbar') {
@@ -514,7 +516,11 @@ export async function startRecording(browser, { baseUrl, startPath = '/', toolba
       return;
     }
     if (ev?.type) lastFillIdentity = null;
-    if (ev?.type === 'expect') { addExpectation(result, ev.expectation, ev.current); return; }
+    if (ev?.type === 'expect') { checks.add(ev.expectation, ev.current); return; }
+    if (ev?.type === 'undo-expectation') {
+      if (toolbar && !stopRequested) checks.undo(ev.checkRevision);
+      return;
+    }
     if (ev?.type === 'checkpoint') { steps[steps.length - 1].check = ev.check; return; }
     if (ev?.type === 'stop') { stopRequested = true; finish('stop'); return; }
     if (ev?.type === 'pin') { if (steps.length > 1) steps[steps.length - 1].pinned = true; return; }
@@ -598,6 +604,10 @@ export async function startRecording(browser, { baseUrl, startPath = '/', toolba
       if (ev && ev.type !== 'toolbar') recordEvent({ type: 'capture-issue', code: 'unsupported-context', message: 'Actions in embedded frames or additional pages are not supported. Record the scenario in the original top-level page.' });
       return view();
     }
+    if (ev?.type === 'undo-expectation') {
+      const current = toolbarDocuments.get(source.frame)?.current;
+      if (!current || ev.documentId !== current) return view();
+    }
     recordEvent(ev?.type === 'toolbar' ? orderedPreference(source, ev) : ev);
     return view();
   });
@@ -658,19 +668,4 @@ export async function startRecording(browser, { baseUrl, startPath = '/', toolba
       return steps.map((s) => ({ ...s }));
     },
   };
-}
-
-function addExpectation(result, exp, current) {
-  const p = result.expectation;
-  const keyOf = (e) => JSON.stringify([e.kind, e.target ?? null]);
-  if (CAPTURE_STATE_KINDS.includes(exp.kind)) {
-    result.capturedChecks = [...result.capturedChecks.filter((check) => keyOf(check) !== keyOf(exp)), { kind: exp.kind, target: exp.target, observed: current }];
-  }
-  if (!p || keyOf(p) === keyOf(exp)) {
-    result.expectation = exp;
-    result.expectedFrom = current ?? null;
-    return;
-  }
-  const key = keyOf(exp);
-  result.also = [...result.also.filter((e) => keyOf(e) !== key), exp];
 }
