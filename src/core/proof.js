@@ -28,6 +28,23 @@ export async function patchStatus(repo, record) {
   } catch (err) { return err.code === 'ENOENT' ? 'missing' : 'unreadable'; }
 }
 
+// A saved trace is optional for older evidence. When present it must not
+// contradict the count or outcome of a phase claimed as decisive.
+function consistentTrace(trace, count, expected) {
+  if (trace === undefined) return true;
+  if (!trace || typeof trace !== 'object' || Array.isArray(trace)) return false;
+  const { attempts, omitted, sample, lateFailures } = trace;
+  if (attempts !== undefined && attempts !== count) return false;
+  if (omitted !== undefined && omitted !== Math.max(count - 12, 0)) return false;
+  if (lateFailures !== undefined && (!Number.isSafeInteger(lateFailures) || lateFailures < 0
+    || lateFailures > (expected === 'pass' ? 0 : count))) return false;
+  if (sample === undefined) return true;
+  return Array.isArray(sample) && sample.length <= 12 && sample.length <= count
+    && (attempts === undefined || sample.length === Math.min(count, 12))
+    && sample.every((row, i) => row?.outcome === expected && row.run === i + 1
+      && (expected !== 'pass' || !row.late));
+}
+
 export function verificationGaps(body, lock, record, patch) {
   if (record.verdict !== 'VERIFIED') return ['not-verified'];
   const gaps = evidenceIssues(body, lock, record.caseId);
@@ -48,6 +65,9 @@ export function verificationGaps(body, lock, record, patch) {
   if (control?.status !== 'REPRODUCED' || !single(control?.tally, 'fail')
     || control.tally.fail !== record.check?.tally?.pass || control.matchesLockedFailure !== true
     || control.signatureKey !== lock.red?.signatureKey) gaps.push('missing-control');
+  if (!consistentTrace(record.check?.trace, record.check?.tally?.pass, 'pass')
+    || !consistentTrace(control?.trace, control?.tally?.fail, 'fail')
+    || !consistentTrace(lock.red?.trace, lock.red?.runs, 'fail')) gaps.push('inconsistent-trace');
   if (record.observeMs !== (body.observeMs ?? DEFAULT_OBSERVE_MS)) gaps.push('window-changed');
   if (record.observeMs > 0) {
     const runs = record.check?.observation?.runs;
