@@ -58,3 +58,21 @@ test('the report locale applies to the terminal and missing evidence advice', ()
   assert.match(reportText(data), /Case review · invalid-case/);
   assert.match(reportText({ ...data, runs: [] }, 'zh-CN'), /修改应用后/);
 });
+
+import { statusText } from '../src/core/status.js';
+import { parseCommandLine } from '../src/cli/options.js';
+test('attention mode narrows human output without changing gate scope', () => {
+  const status = { status: 'ATTENTION', gate: { reasons: ['incomplete-history'] }, skippedCases: 1, skippedRuns: 2, orphanRuns: 3,
+    cases: [{ id: 'passed', currentVerified: true, latest: { reasons: [], verificationGaps: [] } }, { id: 'waiting' }] };
+  const output = statusText(status, parseCommandLine(['status', '--attention', '--lang', 'zh-CN']).values);
+  assert.match(output, /1\/2/);
+  assert.match(output, /waiting · 尚未验证/);
+  assert.match(output, /孤立记录 3/);
+  assert.doesNotMatch(output, /passed/);
+  assert.equal(status.cases.length, 2);
+});
+test('attention never silently filters JSON or other commands', () => {
+  assert.throws(() => parseCommandLine(['status', '--json', '--attention']));
+  assert.throws(() => parseCommandLine(['report', '--id', 'one', '--attention']));
+  assert.throws(() => parseCommandLine(['status', '--lang', 'xx']));
+});

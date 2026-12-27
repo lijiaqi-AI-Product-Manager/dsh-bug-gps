@@ -17,6 +17,7 @@ const options = {
   serve: { type: 'string' }, 'serve-url': { type: 'string' },
   json: { type: 'boolean', default: false }, 'browser-path': { type: 'string' }, headed: { type: 'boolean', default: false },
   run: { type: 'boolean' }, limit: { type: 'string' }, lang: { type: 'string' },
+  attention: { type: 'boolean' },
   standalone: { type: 'boolean' },
   'require-verified': { type: 'boolean', default: false },
   help: { type: 'boolean', short: 'h', default: false },
@@ -45,8 +46,9 @@ export function parseCommandLine(args) {
   if (values.limit !== undefined && cmd !== 'report') throw new UsageError('--limit is for report only.');
   if (values.standalone && cmd !== 'doctor') throw new UsageError('--standalone is for doctor only.');
   if (values.run && cmd !== 'demo') throw new UsageError('--run is for demo only.');
-  if (values.lang !== undefined && cmd !== 'report' && !values.run) throw new UsageError('--lang is for report or demo --run.');
-  if (cmd === 'report' || values.run) {
+  if (values.attention && (cmd !== 'status' || values.json)) throw new UsageError('--attention is for status text only. JSON always includes the complete scope.');
+  if (values.lang !== undefined && !['report', 'status'].includes(cmd) && !values.run) throw new UsageError('--lang is for status, report or demo --run.');
+  if (cmd === 'report' || cmd === 'status' || values.run) {
     values.lang ??= Intl.DateTimeFormat().resolvedOptions().locale.startsWith('zh') ? 'zh-CN' : 'en';
     if (!['zh-CN', 'en'].includes(values.lang)) throw new TestDefinitionError('--lang must be zh-CN or en');
   }
