@@ -1,3 +1,4 @@
+import { nextAction } from './advice.js';
 import { readCasePair } from './evidence-store.js';
 import { scanHistory, readRun } from './history.js';
 import { assessRun } from './proof.js';
@@ -92,6 +93,7 @@ export function reportText(report) {
   return [
     'BugGPS · saved history · current code not checked',
     report.contract.steps + ' steps · ' + report.contract.checks.join(', ') + ' · ' + report.contract.binding,
+    'Next: ' + nextAction(report.runs[0]),
     ...report.runs.map(r => [r.at, r.verdict, r.supported ? 'evidence matched' : [...r.gaps, ...r.review].join(', ')].join(' · ')),
     report.runs.length + ' of ' + report.total + ' runs · ' + report.skippedFiles + ' unreadable records in project',
     'Run buggps status --require-verified to check current code or buggps verify to replay.',

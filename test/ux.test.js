@@ -30,3 +30,19 @@ test('a complete evidence trace agrees with its phase', () => {
     assert.deepEqual(gapsWithTrace({ attempts: 3, sample, omitted: 0, lateFailures: 0 }, control), []);
   }
 });
+
+import { nextAction } from '../src/core/advice.js';
+import { Verdict } from '../src/core/caselock.js';
+for (const verdict of Object.values(Verdict)) test('next action is localized and safe: ' + verdict, () => {
+  const run = { verdict, review: ['private-fixture-value'], gaps: [] };
+  assert.match(nextAction(run, 'zh-CN'), /[一-龥]/);
+  assert.match(nextAction(run), /^[A-Z]/);
+  assert.doesNotMatch(nextAction(run), /private-fixture/);
+});
+for (const [code, expected] of Object.entries({
+  'patch-mismatch': /patch/, 'negative-only': /positive/, 'locator-drift': /target/,
+  'changed-evidence': /lock/, 'baseline-not-reproduced': /separately/,
+  'origin-unconfirmed': /redirects/, 'window-changed': /observation/,
+})) test('evidence warning takes precedence over VERIFIED: ' + code, () => {
+  assert.match(nextAction({ verdict: 'VERIFIED', supported: false, gaps: [code] }), expected);
+});
