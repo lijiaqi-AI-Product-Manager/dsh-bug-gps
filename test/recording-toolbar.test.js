@@ -482,3 +482,21 @@ test('a failed acknowledgement offers an explicit incomplete draft even after a 
   assert.equal(rec.result.captureIssues.at(-1).code, 'recording-connection');
   assert.equal(rec.result.expectation.kind, 'visible');
 });
+
+test('undo works by keyboard across navigation without adding an app action', async t => {
+  const { page, rec, ui } = await begin(t);
+  await ui.locator('[data-k=visible]').click();
+  await page.locator('h1').click();
+  const undo = ui.locator('#undo');
+  await undo.waitFor();
+  await page.locator('a').click();
+  await page.getByRole('heading', { name: 'About' }).waitFor();
+  await undo.press('Enter');
+  await ui.getByText('尚未设置预期', { exact: true }).waitFor();
+  assert.deepEqual(rec.result.capturedChecks, []);
+  assert.equal(rec.result.expectation, null);
+  assert.equal(await undo.isVisible(), false);
+  await ui.locator('#finish').click();
+  await ui.locator('#continue').waitFor();
+  assert.deepEqual((await rec.stop()).map(s => s.action), ['goto', 'click']);
+});

@@ -106,6 +106,12 @@ const acknowledgementMessages = {
   'pt-BR': ['Confirmando a gravação…', 'Há eventos não confirmados. Confira a tarefa no ambiente e tente finalizar novamente.'],
 };
 for (const [language, [syncing, syncFailed]] of Object.entries(acknowledgementMessages)) Object.assign(messages[language], { syncing, syncFailed });
+const undoLabels = {
+  'zh-CN': '撤销上次预期', en: 'Undo last check', ja: '直前の期待を元に戻す', ko: '마지막 기댓값 취소',
+  de: 'Letzte Prüfung zurücknehmen', fr: 'Annuler le dernier contrôle',
+  es: 'Deshacer última comprobación', 'pt-BR': 'Desfazer última verificação',
+};
+for (const [language, undo] of Object.entries(undoLabels)) messages[language].undo = undo;
 export const TOOLBAR_LANGUAGES = Object.freeze(Object.keys(messages));
 
 export function recordingToolbarState(steps, result, preferences, revision, stopped = false) {
@@ -130,12 +136,16 @@ function installToolbar(i18n) {
     root.innerHTML = `<style>
       *{box-sizing:border-box}section{font:14px/1.45 system-ui,-apple-system,sans-serif;color:#f1f5f9;background:#151b26;border:1px solid #64748b;border-radius:12px;box-shadow:0 5px 24px #0005;padding:12px;width:100%;max-height:calc(100dvh - 24px);overflow:auto}
       header{display:flex;gap:8px;align-items:center}.brand{flex:1;min-width:0}strong{font-size:15px}#status{display:block;font-size:12px;color:#cbd5e1;overflow-wrap:anywhere}button,select,summary{font:inherit;min-height:44px;border-radius:7px}button,select{color:inherit;background:#243044;border:1px solid #64748b;padding:8px;cursor:pointer}button{min-width:44px;overflow-wrap:anywhere}button:hover,summary:hover{background:#34445d}button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #a5b4fc;outline-offset:2px}button[aria-pressed=true]{background:#1847a0;border-color:#93c5fd}button:disabled,select:disabled{opacity:.55;cursor:default}select{max-width:110px;width:110px}#collapse,#finish-mini,#cancel-mini,#move-mini{flex:0 0 44px;width:44px}p{margin:8px 0}.hint,.counts{font-size:12px;color:#cbd5e1}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}summary{padding:10px 4px;cursor:pointer}ul{margin:6px 0;padding-left:20px}li{overflow-wrap:anywhere}#checks{font-size:13px}.notice{color:#bfdbfe}#issues,#warning{border:1px solid #e6ae48;border-radius:7px;background:#382b14;color:#ffe3a1;padding:8px;font-size:13px}#warning .grid{grid-template-columns:1fr}footer{display:flex;gap:8px;margin-top:8px}footer button{flex:1}#finish,#finish-mini,#incomplete{background:#762d35;border-color:#e2999f}#finish:hover,#finish-mini:hover,#incomplete:hover{background:#903945}[hidden]{display:none!important}#cancel{background:#243044}#no-error-set{color:#ffe3a1}
+      .check-title{display:flex;align-items:center;justify-content:space-between;gap:8px}
+      .check-title strong{min-width:0;overflow-wrap:anywhere}
+      #undo{max-width:56%;padding:3px 5px;background:none;color:#b4ddd9;text-decoration:underline;text-underline-offset:3px;border:0}
+      #undo:hover{background:#314157}
       @media(max-width:400px){header:has(select:not([hidden])){display:grid;grid-template-columns:minmax(0,1fr) auto auto}header:has(select:not([hidden])) .brand{grid-column:1/-1}header select{width:100%;max-width:none}}
     </style>
     <section aria-label="BugGPS"><header><div class="brand"><strong>BugGPS</strong><span id="status" role="status" aria-live="polite" aria-atomic="true"></span></div><select id="language"><option value="zh-CN">简体中文</option><option value="en">English</option><option value="ja">日本語</option><option value="ko">한국어</option><option value="de">Deutsch</option><option value="fr">Français</option><option value="es">Español</option><option value="pt-BR">Português (BR)</option></select><button id="move-mini" hidden></button><button id="cancel-mini" hidden>×</button><button id="finish-mini" hidden>■</button><button id="collapse" aria-controls="body" aria-expanded="true">⌄</button></header>
       <div id="body"><p id="help" class="hint"></p><div id="capture-actions" class="grid"><button data-k="text"></button><button data-k="visible"></button></div>
       <details id="extra-controls"><summary id="more"></summary><div class="grid"><button data-k="value"></button><button data-k="hidden"></button><button data-k="no-page-error"></button><button data-k="checkpoint"></button><button id="pin"></button><button id="move"></button></div></details>
-      <div id="checks"><strong id="summary"></strong><p id="expectations"></p><ul id="check-list"></ul><p id="remaining" class="hint" hidden></p><p id="counts" class="counts"></p></div>
+      <div id="checks"><div class="check-title"><strong id="summary"></strong><button id="undo" hidden></button></div><p id="expectations"></p><ul id="check-list"></ul><p id="remaining" class="hint" hidden></p><p id="counts" class="counts"></p></div>
       <p id="notice" class="notice" hidden></p><button id="keep-unsynced" hidden></button><p id="issues" role="alert" hidden></p>
       <div id="warning" role="alert" hidden><p id="missing"></p><div class="grid"><button id="continue"></button><button id="incomplete"></button></div></div>
       <footer id="actions-footer"><button id="cancel" hidden></button><button id="finish"></button></footer></div>
@@ -146,6 +156,7 @@ function installToolbar(i18n) {
     let notice = null;
     let warning = false;
     let finishing = false;
+    let undoing = false;
     let pickerCollapsed = false;
     let preferenceRequest = 0;
     const newDocumentId = () => globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
@@ -215,6 +226,9 @@ function installToolbar(i18n) {
       host.style.left = left ? '12px' : ''; host.style.right = left ? '' : '12px';
       host.style.top = top ? '12px' : ''; host.style.bottom = top ? '' : '12px';
       for (const control of root.querySelectorAll('button,select')) control.disabled = state.stopped || finishing;
+      label(el('undo'), 'undo');
+      el('undo').hidden = !state.canUndo;
+      el('undo').disabled = undoing || picking || state.stopped || finishing;
       el('pin').disabled = state.stopped || finishing || state.stepCount <= 1;
     };
     const update = (view) => {
@@ -329,6 +343,15 @@ function installToolbar(i18n) {
       void submit({ type: 'toolbar', corner: state.corner });
     });
     el('move').addEventListener('click', () => { const corners = ['br', 'bl', 'tl', 'tr']; state.corner = corners[(corners.indexOf(state.corner) + 1) % corners.length]; render(); void submit({ type: 'toolbar', corner: state.corner }); });
+    el('undo').addEventListener('click', async () => {
+      if (!state.canUndo || undoing || finishing || state.stopped) return;
+      undoing = true; notice = null; render();
+      await submit({ type: 'undo-expectation', checkRevision: state.checkRevision, documentId });
+      undoing = false; render();
+      if (!finishing && !state.stopped && !document.activeElement?.matches('input,textarea,button,a,select,[contenteditable]')) {
+        (state.canUndo ? el('undo') : root.querySelector('button[data-k="text"]')).focus();
+      }
+    });
     el('pin').addEventListener('click', () => { void submit({ type: 'pin' }); notice = 'key-set'; render(); closeChoices(); });
     for (const button of root.querySelectorAll('button[data-k]')) button.addEventListener('click', () => {
       notice = null; warning = false;

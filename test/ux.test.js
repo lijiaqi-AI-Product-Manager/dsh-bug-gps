@@ -190,3 +190,9 @@ test('undo depth is bounded, excludes app actions and never exposes history in i
   assert.equal(draft.expectation.equals, '39');
   assert.equal(draft.captureIssues.length, 1);
 });
+
+import { TOOLBAR_LANGUAGES, TOOLBAR_SCRIPT } from '../src/core/recording-toolbar.js';
+test('each toolbar language includes a distinct undo label', () => {
+  const labels = Array.from(TOOLBAR_SCRIPT.matchAll(/"undo":"([^"]+)"/g), m => m[1]);
+  assert.equal(new Set(labels).size, TOOLBAR_LANGUAGES.length);
+});
