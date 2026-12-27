@@ -239,3 +239,9 @@ for (const [kind, positive] of [['no-page-error', false], ['hidden', false], ['v
 test('every recording language explains the positive check before finishing', () => {
   assert.equal([...TOOLBAR_SCRIPT.matchAll(/"ready":"([^"]+)"/g)].length, 8);
 });
+
+test('printing uses a compact sample layout only for rows with no location', () => {
+  const html = renderReport(example());
+  assert.match(html, /\.trials ol:not\(:has\(span:not\(:empty\)\)\)/);
+  assert.match(html, /class="scope"/);
+});

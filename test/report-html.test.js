@@ -87,3 +87,22 @@ test('HTML export is exclusive and its layout and keyboard controls work offline
   }
   assert.deepEqual(errors, []);
 });
+
+test('offline review filter supports keyboard, print and dark mode without scripts', async t => {
+  const { root, id } = await fixture(t);
+  const data = await caseReport(root, id);
+  data.runs.push({ ...data.runs[0], supported: false, gaps: ['patch-missing'] });
+  data.total = 2;
+  const env = await launchBrowser();
+  t.after(() => env.browser.close());
+  const page = await env.browser.newPage({ javaScriptEnabled: false, colorScheme: 'dark', viewport: { width: 320, height: 650 } });
+  await page.setContent(renderReport(data));
+  const filter = page.getByRole('checkbox');
+  await filter.press('Space');
+  assert.equal(await page.locator('details:visible').count(), 1);
+  await page.emulateMedia({ media: 'print' });
+  assert.equal(await page.locator('details:visible').count(), 2);
+  await page.emulateMedia({ media: 'screen' });
+  await filter.press('Space');
+  assert.equal(await page.locator('details:visible').count(), 2);
+});

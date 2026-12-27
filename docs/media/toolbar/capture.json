@@ -15,7 +15,7 @@
         "width": 375,
         "height": 812
       },
-      "sha256": "1f249027eef5014278534491b4d4ccec59d2c77236908ffc9d820aed0f05a495"
+      "sha256": "b5b7689fd41513eaac732ed752e07682974964f894d0f976be9b2e944795fa69"
     },
     {
       "file": "en.png",
@@ -24,17 +24,17 @@
         "width": 375,
         "height": 812
       },
-      "sha256": "01cdf9dba5b338c95739d82b26feee238f91a24eade23909313294351f726001"
+      "sha256": "32399b72a5462dca5bf5b4f043e433c6813ebb59bc1389964b829144119daa1b"
     }
   ],
   "sources": [
     {
       "path": "src/core/recorder.js",
-      "sha256": "b22183e6d373067f47da84c3ad2230a35e8936af448c425e9524c37cfad550a4"
+      "sha256": "eadaa6e2ba8d314305ec8a5b9b1dd186531882d08859806df6754640713ce198"
     },
     {
       "path": "src/core/recording-toolbar.js",
-      "sha256": "5379d8f6a6b809788d3c6b6816fa8d46beb6b9d5947079233a5ffe25afb40875"
+      "sha256": "e725b8ebb52eaf4af51b0be4882a9069188a03722a3abf9ca9ce5b8fe8e2cd92"
     },
     {
       "path": "examples/cart-shop/app.js",

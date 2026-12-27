@@ -29,7 +29,8 @@ h1{font-size:clamp(29px,4vw,46px);text-wrap:balance;letter-spacing:-.033em;line-
 .review{color:var(--gold)}
 .fail{color:var(--red)}
 .hero p{max-width:760px;font-size:17px;color:var(--mute)}
-.hero time{display:inline-block;margin-top:14px}
+.hero .scope,.hero time{display:inline-block;margin:10px 9px 0 0}
+.scope{font-weight:600}
 h2{font-size:22px;letter-spacing:-.02em;margin-bottom:12px}
 h3{font-size:16px;line-height:1.4}
 small,time,dt,.sub{font-size:14px;color:var(--mute)}
@@ -53,6 +54,9 @@ section+section{border-top:1px solid var(--line)}
 .track .number{font-size:21px;font-weight:720;display:block;margin:3px 0}
 .details{display:grid;grid-template-columns:1fr 1fr;gap:32px;margin-top:22px}
 .trials{margin-top:22px}
+@media screen and (min-width:900px){
+  .trials ol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px}
+}
 .trials ol{list-style:none;padding:0;margin:10px 0}
 .trials li{display:grid;grid-template-columns:44px 1fr 1fr auto;gap:12px;border-top:1px solid var(--line);align-items:center;padding:9px 0;font-size:14px}
 .trials span{color:var(--mute)}
@@ -95,11 +99,14 @@ footer{padding:26px 0 36px;align-items:start;font-size:13px;color:var(--mute);fl
   .trials span:empty{display:none}
   .trials code:last-child{grid-column:3;grid-row:1}
   .track,.details{grid-template-columns:minmax(0,1fr)}
-  .track li{padding:0 0 20px 32px}
+  .track li{padding:0 0 20px 29px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;align-items:center}
+  .track .number{grid-column:2;grid-row:1;font-size:18px;max-width:40vw;text-align:right}
+  .track .phase{margin-top:0;grid-column:1;grid-row:2;font-size:14px}
+  .track .tag{grid-row:3;grid-column:1/-1}
+  .track li small{margin-top:0;grid-column:2;grid-row:2;text-align:right;max-width:34vw}
   .track li:before{width:2px;height:100%;top:6px;left:6px}
   .track li:after{top:5px}
   .track li:last-child{padding-bottom:0}
-  .track .number{font-size:21px}
   .details{gap:22px}
   summary{grid-template-columns:18px minmax(0,1fr)}
   summary:before{grid-row:1/4}
@@ -120,29 +127,39 @@ footer{padding:26px 0 36px;align-items:start;font-size:13px;color:var(--mute);fl
   .rail{outline:1px solid GrayText}
 }
 @media print{
-  @page{margin:12mm}
+  @page{margin:10mm}
   html{font-size:13px;line-height:1.4}
-  header,summary{min-height:0;padding-block:8px}
+  header,summary{min-height:0;padding-block:4px}
+  .brand{font-size:17px}
+  .brand svg{height:23px;width:23px}
+  .trials ol:not(:has(span:not(:empty))){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 22px}
+  .trials ol:not(:has(span:not(:empty))) li{grid-template-columns:auto 1fr auto;gap:5px}
+  .trials span:empty{display:none}
   .guide{padding-left:12px}
   .guide h2,.hero .guide p{font-size:13px}
   .hero h1{font-size:28px;margin-block:5px 8px}
   h2{font-size:17px;margin-bottom:5px}
   h3,.hero p,small,dt,.sub{font-size:13px}
   .track .number,dd{font-size:18px}
-  .metrics,footer{padding-block:10px}
+  .metrics,footer{padding-block:6px}
   .track,.details,.note,.hero time{margin-top:10px}
   .track li{padding-top:18px}
-  .note{padding:10px 12px}
+  .note{padding:7px 10px}
   .detail{padding:4px 0 10px}
   .trials{margin-top:9px}
-  .trials li{font-size:12px;padding:3px 0;break-inside:avoid}
+  .trials li{font-size:12px;padding:2px 0;break-inside:avoid}
+  .trials ol{margin:3px 0}
+  .trials h3,.row,h2{break-after:avoid}
+  .track .phase,.hero time,.hero .scope{margin-top:3px}
+  .track .number{margin:0}
+  .bars small{font-size:11px}
   .bars li{margin-bottom:4px}
   body{border:0}
   header .jump,.only{display:none}
   .wrap{padding:0}
-  .hero,section{padding:10px 0}
+  .hero,section{padding:7px 0}
   footer{padding:4px 0;break-before:avoid}
-  .detail p+p,.details p{margin-top:4px}
+  .detail p+p,.details p{margin-top:2px}
   details,.metrics,.track,.note,.bars{break-inside:avoid}
   details::details-content{content-visibility:visible;display:block}
   summary:before{content:"" !important}

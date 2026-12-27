@@ -130,7 +130,8 @@ ${!run.supported && i ? `<p>${t('下一步', 'Next step')} · ${escape(nextActio
 <main><div class="hero"><div class="result">
 <div class="eyebrow">${title}　/　${t('离线快照', 'Offline snapshot')}</div>
 <h1 class="${supported ? 'verified' : 'review'}">${summary}</h1>
-<p>${note} ${t('本报告未检查当前工作区。', 'This report did not check the current working tree.')}</p>
+<p>${note}</p>
+<small class="scope">${t('本报告未检查当前工作区。', 'This report did not check the current working tree.')}</small>
 ${last ? time(last.at) : ''}
 </div>
 <aside class="guide">
