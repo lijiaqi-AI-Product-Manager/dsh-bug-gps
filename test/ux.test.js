@@ -213,3 +213,9 @@ for (const [width, target, expected] of [
   const panel = { width: Math.min(width - 24, 360), height: 355 };
   assert.equal(leastObscured('br', panel, { left, top, right: left + 50, bottom: top + 30 }, { width, height: 812 }), expected);
 });
+
+test('the localized picker exposes its keyboard path and escape in each language', () => {
+  const labels = Array.from(TOOLBAR_SCRIPT.matchAll(/"picking":"([^"]+)"/g), m => m[1]);
+  assert.equal(labels.length, 8);
+  for (const label of labels) assert.match(label, /Esc|Échap/);
+});

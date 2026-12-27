@@ -513,3 +513,14 @@ test('focus avoidance clears a fixed control without rewriting the preferred cor
   assert.equal(await page.evaluate(() => window.__buggpsToolbarState.corner), 'br');
   assert.equal(await page.locator('#add').evaluate(button => button === document.activeElement), true);
 });
+
+for (const key of ['Enter', 'Space']) test('keyboard picker with ' + key + ' leaves app state untouched', async t => {
+  const { page, rec, ui } = await begin(t);
+  await ui.locator('[data-k=visible]').click();
+  await page.locator('#add').focus();
+  await page.keyboard.press(key);
+  await ui.locator('#undo').waitFor();
+  assert.equal(await page.locator('#total').textContent(), '0');
+  assert.equal(rec.result.expectation.kind, 'visible');
+  assert.deepEqual((await rec.stop()).map(s => s.action), ['goto']);
+});

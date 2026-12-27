@@ -107,6 +107,12 @@ const acknowledgementMessages = {
   'pt-BR': ['Confirmando a gravação…', 'Há eventos não confirmados. Confira a tarefa no ambiente e tente finalizar novamente.'],
 };
 for (const [language, [syncing, syncFailed]] of Object.entries(acknowledgementMessages)) Object.assign(messages[language], { syncing, syncFailed });
+const pickerLabels = {
+  'zh-CN': '点选或按回车选择 · Esc 取消', en: 'Click or press Enter · Esc cancels', ja: 'クリックか Enter で選択 · Esc で取消',
+  ko: '클릭 또는 Enter로 선택 · Esc로 취소', de: 'Klick oder Enter · Esc bricht ab', fr: 'Clic ou Entrée · Échap annule',
+  es: 'Clic o Intro · Esc cancela', 'pt-BR': 'Clique ou Enter · Esc cancela',
+};
+for (const [language, picking] of Object.entries(pickerLabels)) messages[language].picking = picking;
 const undoLabels = {
   'zh-CN': '撤销上次预期', en: 'Undo last check', ja: '直前の期待を元に戻す', ko: '마지막 기댓값 취소',
   de: 'Letzte Prüfung zurücknehmen', fr: 'Annuler le dernier contrôle',

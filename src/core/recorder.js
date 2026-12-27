@@ -364,39 +364,39 @@ const RECORDER_SCRIPT = String.raw`(() => {
     }, true);
   }
 
-  listen('click', (e) => {
-    if (fromToolbar(e)) return;
-    const kind = window.__buggpsPickKind;
-    if (kind) {
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      window.__buggpsPickKind = null;
-      window.__buggpsSelectionChanged && window.__buggpsSelectionChanged();
-      const el = e.target instanceof Element ? (e.target.closest('[data-testid]') || e.target) : null;
-      if (!el) return;
-      const target = candidates(el);
-      if (!target.length) target.push({ by: 'text', value: clean(el.textContent).slice(0, 80) });
-      if (isSecret(el)) { window.__buggpsToast && window.__buggpsToast('secret-refused'); return; }
-      if (kind === 'checkpoint') {
-        // "At this point the page shows X": holds before AND after the fix, so a fix cannot
-        // skip the situation the user recorded (and shortening cannot drop the step leading here).
-        const field = el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement;
-        const now = field ? String(el.value ?? '') : clean(el.textContent);
-        const ck = field ? 'value' : (now ? 'text' : 'visible');
-        const equals = ck === 'visible' ? undefined : window.prompt(window.__buggpsFormatMessage ? window.__buggpsFormatMessage('checkpointPrompt') : 'BugGPS checkpoint: what should be shown at this point?', now);
-        if (equals === null) { window.__buggpsToast && window.__buggpsToast('selection-cancelled'); return; }
-        send({ type: 'checkpoint', check: { kind: ck, target, ...(equals !== undefined ? { equals } : {}) } }).then((ok) => { if (ok) window.__buggpsToast && window.__buggpsToast('checkpoint-set'); });
-        return;
-      }
-      const current = kind === 'value' ? (el.value ?? '') : ['visible', 'hidden'].includes(kind) ? visible(el) && getComputedStyle(el).visibility !== 'hidden' : clean(el.textContent);
-      let equals;
-      if (kind === 'text' || kind === 'value') {
-        equals = window.prompt(window.__buggpsFormatMessage ? window.__buggpsFormatMessage('expectedPrompt', { value: current }) : 'BugGPS: current content: "' + current + '"\nWhat should it be?', current);
-        if (equals === null) { window.__buggpsToast && window.__buggpsToast('selection-cancelled'); return; }
-      }
-      send({ type: 'expect', expectation: { kind, target, ...(equals !== undefined ? { equals } : {}) }, current }).then((ok) => { if (ok) window.__buggpsToast && window.__buggpsToast('expectation-set'); });
+  const pick = (e, kind) => {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    window.__buggpsPickKind = null;
+    window.__buggpsSelectionChanged && window.__buggpsSelectionChanged();
+    const el = e.target instanceof Element ? (e.target.closest('[data-testid]') || e.target) : null;
+    if (!el) return;
+    const target = candidates(el);
+    if (!target.length) target.push({ by: 'text', value: clean(el.textContent).slice(0, 80) });
+    if (isSecret(el)) { window.__buggpsToast && window.__buggpsToast('secret-refused'); return; }
+    if (kind === 'checkpoint') {
+      // "At this point the page shows X": holds before AND after the fix, so a fix cannot
+      // skip the situation the user recorded (and shortening cannot drop the step leading here).
+      const field = el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement;
+      const now = field ? String(el.value ?? '') : clean(el.textContent);
+      const ck = field ? 'value' : (now ? 'text' : 'visible');
+      const equals = ck === 'visible' ? undefined : window.prompt(window.__buggpsFormatMessage ? window.__buggpsFormatMessage('checkpointPrompt') : 'BugGPS checkpoint: what should be shown at this point?', now);
+      if (equals === null) { window.__buggpsToast && window.__buggpsToast('selection-cancelled'); return; }
+      send({ type: 'checkpoint', check: { kind: ck, target, ...(equals !== undefined ? { equals } : {}) } }).then((ok) => { if (ok) window.__buggpsToast && window.__buggpsToast('checkpoint-set'); });
       return;
     }
+    const current = kind === 'value' ? (el.value ?? '') : ['visible', 'hidden'].includes(kind) ? visible(el) && getComputedStyle(el).visibility !== 'hidden' : clean(el.textContent);
+    let equals;
+    if (kind === 'text' || kind === 'value') {
+      equals = window.prompt(window.__buggpsFormatMessage ? window.__buggpsFormatMessage('expectedPrompt', { value: current }) : 'BugGPS: current content: "' + current + '"\nWhat should it be?', current);
+      if (equals === null) { window.__buggpsToast && window.__buggpsToast('selection-cancelled'); return; }
+    }
+    send({ type: 'expect', expectation: { kind, target, ...(equals !== undefined ? { equals } : {}) }, current }).then((ok) => { if (ok) window.__buggpsToast && window.__buggpsToast('expectation-set'); });
+    return;
+  };
+  listen('click', (e) => {
+    if (fromToolbar(e)) return;
+    if (window.__buggpsPickKind) return pick(e, window.__buggpsPickKind);
     const el = e.target instanceof Element ? clickTarget(e.target) : null;
     if (!el) return;
     // Space produces a native click after keyup. Retain the key, not a second action.
@@ -444,7 +444,13 @@ const RECORDER_SCRIPT = String.raw`(() => {
     else if (el instanceof HTMLInputElement && ['checkbox', 'radio'].includes(el.type)) send({ action: 'check', target: candidates(el), value: el.checked, wasEnabled: controlEnabled(el) });
   }, true);
 
+  let pickedKey = null;
   listen('keydown', (e) => {
+    if (e.repeat && e.key === pickedKey) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      return;
+    }
     if (e.key === 'Escape' && window.__buggpsPickKind) {
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -453,6 +459,16 @@ const RECORDER_SCRIPT = String.raw`(() => {
     }
     if (fromToolbar(e)) return;
     const el = e.target;
+    if (window.__buggpsPickKind && ['Enter', ' '].includes(e.key) && !e.isComposing
+        && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (!e.repeat && el instanceof Element && el !== document.body && el !== document.documentElement) {
+        pickedKey = e.key;
+        pick(e, window.__buggpsPickKind);
+      }
+      return;
+    }
     pastedTarget = null;
     if (el instanceof HTMLTextAreaElement && el.closest('.monaco-editor')) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') { replacementTarget = el; return; }
@@ -473,6 +489,12 @@ const RECORDER_SCRIPT = String.raw`(() => {
     else if (e.key === 'Escape') send({ action: 'key', target: [{ by: 'page' }], value: 'Escape' });
   }, true);
   listen('keyup', (e) => {
+    if (e.key === pickedKey) {
+      pickedKey = null;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      return;
+    }
     if (e.key !== ' ') return;
     const control = spaceClickTarget;
     setTimeout(() => { if (spaceClickTarget === control) spaceClickTarget = null; }, 0);
