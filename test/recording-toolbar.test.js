@@ -568,3 +568,15 @@ test('the picker previews its actual target without mutating app styles or inter
   assert.equal(await preview.isVisible(), false);
   assert.equal(rec.result.expectation.kind, 'visible');
 });
+
+test('adding a negative check after a positive one must not ask for another positive', async t => {
+  const { page, ui } = await begin(t);
+  await ui.locator('[data-k=visible]').click();
+  await page.locator('h1').click();
+  await ui.locator('#undo').waitFor();
+  await ui.locator('summary').click();
+  await ui.locator('[data-k=no-page-error]').click();
+  await ui.getByText('已设置 2 项预期', { exact: true }).waitFor();
+  assert.match(await ui.locator('#help').innerText(), /已有正向预期/);
+  assert.doesNotMatch(await ui.innerText(), /还需标出/);
+});

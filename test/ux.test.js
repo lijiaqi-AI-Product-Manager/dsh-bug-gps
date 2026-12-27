@@ -228,3 +228,14 @@ test('the preview overlay is isolated from accessibility and pointer input', () 
   assert.match(TOOLBAR_SCRIPT, /id="preview" aria-hidden="true" hidden/);
   assert.match(TOOLBAR_SCRIPT, /#preview\{position:fixed;pointer-events:none/);
 });
+
+import { recordingToolbarState } from '../src/core/recording-toolbar.js';
+for (const [kind, positive] of [['no-page-error', false], ['hidden', false], ['visible', true], ['value', true], ['text', true]]) {
+  test('toolbar readiness distinguishes ' + kind, () => {
+    const result = { expectation: { kind }, also: [], captureIssues: [] };
+    assert.equal(recordingToolbarState([], result, {}, 1).positive, positive);
+  });
+}
+test('every recording language explains the positive check before finishing', () => {
+  assert.equal([...TOOLBAR_SCRIPT.matchAll(/"ready":"([^"]+)"/g)].length, 8);
+});

@@ -120,6 +120,13 @@ const fieldLabels = {
   es: 'Elige un campo o una lista.', 'pt-BR': 'Escolha um campo ou uma lista.',
 };
 for (const [language, hint] of Object.entries(fieldLabels)) messages[language]['field-required'] = hint;
+const readyLabels = {
+  'zh-CN': '已有正向预期。核对下方条件后结束录制。', en: 'Positive check added. Review the checks before finishing.',
+  ja: '肯定条件を設定しました。終了前に条件を確認してください。', ko: '긍정 조건이 설정됐습니다. 종료 전 확인하세요.',
+  de: 'Positive Prüfung vorhanden. Vor dem Beenden prüfen.', fr: 'Contrôle positif ajouté. Vérifiez les conditions avant de terminer.',
+  es: 'Comprobación positiva añadida. Revísala antes de terminar.', 'pt-BR': 'Verificação positiva adicionada. Confira antes de terminar.',
+};
+for (const [language, ready] of Object.entries(readyLabels)) messages[language].ready = ready;
 const undoLabels = {
   'zh-CN': '撤销上次预期', en: 'Undo last check', ja: '直前の期待を元に戻す', ko: '마지막 기댓값 취소',
   de: 'Letzte Prüfung zurücknehmen', fr: 'Annuler le dernier contrôle',
@@ -212,6 +219,8 @@ function installToolbar(i18n, symbols, symbolNotice, leastObscured) {
       footer{margin-top:8px;align-items:stretch}
       footer button{flex:1}
       #finish,#finish-mini{background:#a0ebd7;color:#0b322b;border-color:transparent;font-weight:700}
+      section:not([data-state=ready]) :is(#finish,#finish-mini){background:#244247;color:#eefafb;border-color:#709498}
+      section[data-state=issue] :is(#finish,#finish-mini){color:#ffde96;border-color:#cb9b53}
       #finish:hover,#finish-mini:hover{background:#bef6e8}
       #incomplete{background:#762d35;border-color:#e2999f}
       #incomplete:hover{background:#903945}
@@ -310,7 +319,9 @@ function installToolbar(i18n, symbols, symbolNotice, leastObscured) {
         el(id).setAttribute('aria-label', tr(cancel ? 'cancel' : 'finish'));
         el(id).title = tr(cancel ? 'cancel' : 'finish');
       }
-      text(el('help'), tr(picking ? window.__buggpsPickKind === 'checkpoint' ? 'checkpointHelp' : 'pickHelp' : 'help'));
+      const help = picking ? (window.__buggpsPickKind === 'checkpoint' ? 'checkpointHelp' : 'pickHelp')
+        : state.positive && !state.issueCount ? 'ready' : state.expectationCount && !state.positive ? 'missing' : 'help';
+      text(el('help'), warning ? '' : tr(help));
       for (const id of ['help', 'capture-actions', 'extra-controls', 'checks', 'actions-footer']) el(id).hidden = warning;
       for (const button of root.querySelectorAll('button[data-k]')) {
         label(button, kindKey(button.dataset.k));
@@ -329,7 +340,7 @@ function installToolbar(i18n, symbols, symbolNotice, leastObscured) {
       text(el('counts'), tr('checkpoints', { n: state.checkpointCount }) + ' · ' + tr('pins', { n: state.pinCount }));
       el('issues').hidden = !state.issueCount || warning;
       text(el('issues'), tr('issues', { n: state.issueCount }));
-      el('notice').hidden = !notice || warning;
+      el('notice').hidden = !notice || warning || ['expectation-set', 'checkpoint-set', 'key-set', 'no-error-set'].includes(notice);
       if (notice) text(el('notice'), tr(notice));
       el('warning').hidden = !warning;
       text(el('missing'), warning ? tr(state.issueCount ? 'unsupported-input' : 'missing') : '');
@@ -467,7 +478,7 @@ function installToolbar(i18n, symbols, symbolNotice, leastObscured) {
     for (const button of root.querySelectorAll('button[data-k]')) button.addEventListener('click', () => {
       notice = null; warning = false;
       if (button.dataset.k === 'no-page-error') {
-        window.__buggpsPickKind = null; void submit({ type: 'expect', expectation: { kind: 'no-page-error' } }); notice = 'no-error-set';
+        window.__buggpsPickKind = null; void submit({ type: 'expect', expectation: { kind: 'no-page-error' } }); notice = state.positive ? 'expectation-set' : 'no-error-set';
       } else {
         window.__buggpsPickKind = button.dataset.k;
         pickerCollapsed = !state.collapsed;
