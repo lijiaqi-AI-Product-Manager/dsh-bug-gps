@@ -1,4 +1,4 @@
-import { nextAction } from '../core/advice.js';
+import { nextAction, reportAction } from '../core/advice.js';
 import { symbols, symbolNotice } from '../core/symbols.js';
 import { style } from './report-style.js';
 
@@ -13,11 +13,15 @@ export function renderReport(report, language = 'en') {
   const { contract, original, runs } = report;
   const last = runs[0];
   const title = t('修复验证记录', 'Fix verification history');
-  const summary = last?.supported ? t('本次验证通过', 'The fix passed verification')
+  const incomplete = report.skippedFiles || contract.issues.length;
+  const supported = last?.supported && !incomplete;
+  const summary = incomplete ? t('证据不完整，需要复核', 'Incomplete evidence needs review')
+    : supported ? t('本次验证通过', 'The fix passed verification')
     : !last ? t('尚未执行修复验证', 'No verification runs yet')
       : last.verdict === 'VERIFIED' ? t('历史结论需要复核', 'The saved verdict needs review')
         : t('尚未确认修复', 'The fix is unconfirmed');
-  const note = last?.supported
+  const note = incomplete ? t('只能核对可读取的历史记录，无法确认最新结论。', 'Only readable evidence is shown. The latest result cannot be confirmed.')
+    : supported
     ? t('候选代码通过了全部检查。独立运行原代码时，原来的问题再次出现。', 'All checks passed on the candidate. An independent replay of the original code reproduced the same failure.')
     : !last ? t('用例已锁定。修改应用后再运行验证。', 'The case is locked. Verify it after changing the application.')
       : t('展开运行记录查看结果与原因。仅凭这份记录无法确认修复。', 'Open the run details to see what happened and what needs review.');
@@ -114,7 +118,6 @@ ${!run.supported && i ? `<p>${t('下一步', 'Next step')} · ${escape(nextActio
   }).join('');
   const link = t('查看运行记录', 'Run history');
   const checks = contract.checks.map(escape).join(' · ') + (contract.moreChecks ? ' +' + escape(contract.moreChecks) : '');
-  const gap = report.skippedFiles || contract.issues.length;
   return `<!doctype html>
 <html lang="${zh ? 'zh-CN' : 'en'}"><head>
 <meta charset="utf-8">
@@ -126,19 +129,19 @@ ${!run.supported && i ? `<p>${t('下一步', 'Next step')} · ${escape(nextActio
 <header><span class="brand">${icon}BugGPS</span><a class="jump" href="#history">${link} ${symbols.next}</a></header>
 <main><div class="hero"><div class="result">
 <div class="eyebrow">${title}　/　${t('离线快照', 'Offline snapshot')}</div>
-<h1 class="${last?.supported ? 'verified' : 'review'}">${summary}</h1>
+<h1 class="${supported ? 'verified' : 'review'}">${summary}</h1>
 <p>${note} ${t('本报告未检查当前工作区。', 'This report did not check the current working tree.')}</p>
 ${last ? time(last.at) : ''}
 </div>
 <aside class="guide">
-<h2>${last?.supported ? symbols.check : symbols.review}${t('下一步', 'Next step')}</h2>
-<p>${escape(nextAction(last, language))}</p>
+<h2>${supported ? symbols.check : symbols.review}${t('下一步', 'Next step')}</h2>
+<p>${escape(reportAction(report, language))}</p>
 ${last ? `<small>${patchName(last.patch)} · <code>${escape(last.tree)}</code></small>` : ''}
 </aside>
-${gap ? `<div class="note warn">${t('部分证据不可用，以下仅展示可读取的记录。项目中跳过的文件数', 'Some evidence is unavailable. Showing readable runs only. Skipped project files')} · ${escape(report.skippedFiles)} ${contract.issues.map(escape).join(' · ')}</div>` : ''}
+${incomplete ? `<div class="note warn">${t('部分证据不可用，以下仅展示可读取的记录。项目中跳过的文件数', 'Some evidence is unavailable. Showing readable runs only. Skipped project files')} · ${escape(report.skippedFiles)} ${contract.issues.map(escape).join(' · ')}</div>` : ''}
 </div>
 <dl class="metrics">${metrics.map(([key, value]) => `<div><dt>${key}</dt><dd>${value}</dd></div>`).join('')}</dl>
-<section><h2>${t('最近一次验证', 'Latest verification')}</h2>
+<section><h2>${incomplete ? t('最近可读记录', 'Latest readable record') : t('最近一次验证', 'Latest verification')}</h2>
 <p class="sub">${t('检查类型', 'Checks')} · <code>${checks}</code></p>
 <ol class="track">
 ${block(t('锁定时的失败', 'Original failure'), last && !last.sameContract ? null : original, 'REPRODUCED')}

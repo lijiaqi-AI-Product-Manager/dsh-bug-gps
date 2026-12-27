@@ -1,4 +1,4 @@
-import { nextAction } from './advice.js';
+import { reportAction } from './advice.js';
 import { readCasePair } from './evidence-store.js';
 import { scanHistory, readRun } from './history.js';
 import { assessRun } from './proof.js';
@@ -98,7 +98,7 @@ export function reportText(report, language = 'en') {
     t('BugGPS · 已保存的历史记录 · 未检查当前代码', 'BugGPS · saved history · current code not checked'),
     contract.steps + t(' 步 · ', ' steps · ') + contract.checks.join(', ') + ' · ' + binding,
     ...(contract.issues.length ? [t('用例需复核 · ', 'Case review · ') + contract.issues.join(', ')] : []),
-    t('下一步 · ', 'Next: ') + nextAction(runs[0], language),
+    t('下一步 · ', 'Next: ') + reportAction(report, language),
     ...runs.map(r => [r.at, r.verdict, r.supported ? t('证据相符', 'evidence matched') : [...r.gaps, ...r.review].join(', ')].join(' · ')),
     runs.length + t(' / ', ' of ') + total + t(' 条运行记录 · ', ' runs · ') + skippedFiles + t(' 条项目记录不可读', ' unreadable records in project'),
     t('执行 buggps status --require-verified 核对当前代码，或用 buggps verify 重新回放。', 'Run buggps status --require-verified to check current code or buggps verify to replay.'),

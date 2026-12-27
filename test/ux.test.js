@@ -52,11 +52,12 @@ test('the report locale applies to the terminal and missing evidence advice', ()
   const data = { contract: { binding: 'external', steps: 2, checks: ['text'], issues: ['invalid-case'] },
     runs: [{ at: '2026', supported: false, verdict: 'FLAKY', gaps: ['not-verified'], review: [] }], skippedFiles: 3, total: 4 };
   const output = reportText(data, 'zh-CN');
-  for (const snippet of ['外部服务', '未检查当前代码', '用例需复核', '对比各轮差异', '1 / 4', '3 条项目记录不可读']) {
+  for (const snippet of ['外部服务', '未检查当前代码', '用例需复核', '未能读取', '1 / 4', '3 条项目记录不可读']) {
     assert.ok(output.includes(snippet), snippet);
   }
   assert.match(reportText(data), /Case review · invalid-case/);
-  assert.match(reportText({ ...data, runs: [] }, 'zh-CN'), /修改应用后/);
+  assert.match(reportText({ ...data, runs: [] }, 'zh-CN'), /未能读取/);
+  assert.match(reportText({ ...data, skippedFiles: 0, contract: { ...data.contract, issues: [] }, runs: [] }, 'zh-CN'), /修改应用后/);
 });
 
 import { statusText } from '../src/core/status.js';
@@ -145,4 +146,17 @@ test('offline palettes respond to system contrast without altering the print exp
   assert.match(html, /@media screen and \(prefers-color-scheme:dark\)/);
   assert.match(html, /@media \(forced-colors:active\)/);
   assert.doesNotMatch(html, /@import|<script|url\(/);
+});
+
+test('a skipped record can conceal a newer result and must qualify the headline', () => {
+  const data = example({ verdict: 'VERIFIED', supported: true, gaps: [] });
+  data.skippedFiles = 1;
+  const html = renderReport(data);
+  assert.match(html, /Incomplete evidence needs review/);
+  assert.match(html, /Latest readable record/);
+  assert.doesNotMatch(html, /The fix passed/);
+  assert.match(reportText(data), /Check unreadable/);
+  data.skippedFiles = 0;
+  data.contract.issues.push('invalid-case');
+  assert.match(reportText(data), /Check the case and lock/);
 });

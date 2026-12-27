@@ -2,6 +2,8 @@
 // text or turn a saved command, URL, selector or identifier into an action.
 export function nextAction(run, language = 'en') {
   const t = (cn, en) => language === 'zh-CN' ? cn : en;
+  if (run?.incomplete) return t('先检查未能读取的证据文件，再判断最新结论。', 'Check unreadable evidence files before relying on a latest result.');
+  if (run?.invalidCase) return t('先检查用例和锁文件，确认原始失败后再验证。', 'Check the case and lock, then reproduce the original failure before verifying.');
   if (!run) return t('修改应用后，在受信任的项目中运行验证。', 'Verify the change in the trusted project after editing the application.');
   const reasons = new Set([...(run.gaps ?? []), ...(run.review ?? []), ...(run.reasons ?? [])]);
   const has = (...codes) => codes.some(code => reasons.has(code));
@@ -37,4 +39,10 @@ export function nextAction(run, language = 'en') {
     case 'BUDGET_EXHAUSTED': return t('检查用例耗时和执行预算，再次运行。', 'Review runtime and the execution budget before retrying.');
     default: return t('检查运行记录并重新验证。', 'Inspect the run details and verify again.');
   }
+}
+
+export function reportAction(report, language) {
+  return nextAction(report.skippedFiles ? { incomplete: true }
+    : report.contract.issues.length ? { invalidCase: true }
+      : report.runs[0], language);
 }
