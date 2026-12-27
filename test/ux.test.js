@@ -219,3 +219,7 @@ test('the localized picker exposes its keyboard path and escape in each language
   assert.equal(labels.length, 8);
   for (const label of labels) assert.match(label, /Esc|Échap/);
 });
+
+test('invalid value picks have actionable help in every locale', () => {
+  assert.equal([...TOOLBAR_SCRIPT.matchAll(/"field-required":"([^"]+)"/g)].length, TOOLBAR_LANGUAGES.length);
+});

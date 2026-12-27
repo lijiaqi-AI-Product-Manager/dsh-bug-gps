@@ -113,6 +113,13 @@ const pickerLabels = {
   es: 'Clic o Intro · Esc cancela', 'pt-BR': 'Clique ou Enter · Esc cancela',
 };
 for (const [language, picking] of Object.entries(pickerLabels)) messages[language].picking = picking;
+const fieldLabels = {
+  'zh-CN': '请选择输入框、文本域或下拉框。', en: 'Choose an input, text area or select menu.',
+  ja: '入力欄か選択メニューを選んでください。', ko: '입력란이나 선택 메뉴를 고르세요.',
+  de: 'Eingabefeld oder Auswahlliste wählen.', fr: 'Choisissez un champ ou une liste.',
+  es: 'Elige un campo o una lista.', 'pt-BR': 'Escolha um campo ou uma lista.',
+};
+for (const [language, hint] of Object.entries(fieldLabels)) messages[language]['field-required'] = hint;
 const undoLabels = {
   'zh-CN': '撤销上次预期', en: 'Undo last check', ja: '直前の期待を元に戻す', ko: '마지막 기댓값 취소',
   de: 'Letzte Prüfung zurücknehmen', fr: 'Annuler le dernier contrôle',
@@ -354,12 +361,12 @@ function installToolbar(i18n, symbols, symbolNotice, leastObscured) {
     window.__buggpsSelectionChanged = render;
     window.__buggpsFormatMessage = tr;
     window.__buggpsToast = (code) => {
-      if (pickerCollapsed && ['expectation-set', 'checkpoint-set', 'selection-cancelled', 'secret-refused'].includes(code)) {
+      if (pickerCollapsed && ['expectation-set', 'checkpoint-set', 'selection-cancelled', 'secret-refused', 'field-required'].includes(code)) {
         pickerCollapsed = false; state.collapsed = false;
         void submit({ type: 'toolbar', collapsed: false });
       }
       notice = code; render();
-      if (['expectation-set', 'checkpoint-set', 'selection-cancelled', 'secret-refused'].includes(code)) window.__buggpsRestoreApplicationFocus?.();
+      if (['expectation-set', 'checkpoint-set', 'selection-cancelled', 'secret-refused', 'field-required'].includes(code)) window.__buggpsRestoreApplicationFocus?.();
     };
     const closeChoices = () => {
       root.querySelector('details').open = false;

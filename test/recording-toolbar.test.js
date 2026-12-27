@@ -524,3 +524,33 @@ for (const key of ['Enter', 'Space']) test('keyboard picker with ' + key + ' lea
   assert.equal(rec.result.expectation.kind, 'visible');
   assert.deepEqual((await rec.stop()).map(s => s.action), ['goto']);
 });
+
+test('a test-id wrapper cannot promote a secret field or accept an invalid value target', async t => {
+  const { rec, page, ui } = await begin(t);
+  await page.evaluate(() => document.body.insertAdjacentHTML('afterbegin',
+    '<div data-testid="login"><label>PIN<input type="password" id="pin-code" value="private-fixture"></label></div>'));
+  let dialogs = 0;
+  page.on('dialog', dialog => { dialogs++; void dialog.dismiss(); });
+  for (const selector of ['#pin-code', 'h1']) {
+    await ui.locator('summary').click();
+    await ui.locator('[data-k=value]').click();
+    await page.locator(selector).click();
+    await ui.locator('#notice').waitFor();
+    assert.equal(rec.result.expectation, null);
+  }
+  assert.equal(dialogs, 0);
+  assert.doesNotMatch(await ui.innerText(), /private-fixture/);
+  assert.deepEqual((await rec.stop()).map(s => s.action), ['goto']);
+});
+test('a wrapped input remains the value target instead of its enclosing group', async t => {
+  const { rec, page, ui } = await begin(t);
+  await page.evaluate(() => document.body.insertAdjacentHTML('afterbegin',
+    '<div data-testid="group"><label>Quantity<input id="qty" value="2"></label></div>'));
+  page.on('dialog', dialog => dialog.accept('3'));
+  await ui.locator('summary').click();
+  await ui.locator('[data-k=value]').click();
+  await page.locator('#qty').click();
+  await ui.locator('#undo').waitFor();
+  assert.equal(rec.result.expectedFrom, '2');
+  assert.equal(rec.result.expectation.equals, '3');
+});

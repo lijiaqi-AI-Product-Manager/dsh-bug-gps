@@ -369,11 +369,18 @@ const RECORDER_SCRIPT = String.raw`(() => {
     e.stopImmediatePropagation();
     window.__buggpsPickKind = null;
     window.__buggpsSelectionChanged && window.__buggpsSelectionChanged();
-    const el = e.target instanceof Element ? (e.target.closest('[data-testid]') || e.target) : null;
-    if (!el) return;
+    if (!(e.target instanceof Element)) return;
+    // Check the actual field before considering a parent group's test id.
+    const field = e.target.closest('input,textarea,select') || e.target.closest('label')?.control;
+    if (field && isSecret(field)) { window.__buggpsToast?.('secret-refused'); return; }
+    if (kind === 'value' && !field?.matches('input,textarea,select')) {
+      window.__buggpsToast?.('field-required');
+      return;
+    }
+    const el = (kind === 'value' || kind === 'checkpoint') && field ? field : e.target.closest('[data-testid]') || e.target;
+    if (isSecret(el)) { window.__buggpsToast?.('secret-refused'); return; }
     const target = candidates(el);
     if (!target.length) target.push({ by: 'text', value: clean(el.textContent).slice(0, 80) });
-    if (isSecret(el)) { window.__buggpsToast && window.__buggpsToast('secret-refused'); return; }
     if (kind === 'checkpoint') {
       // "At this point the page shows X": holds before AND after the fix, so a fix cannot
       // skip the situation the user recorded (and shortening cannot drop the step leading here).
