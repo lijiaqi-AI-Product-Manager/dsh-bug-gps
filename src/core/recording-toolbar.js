@@ -1,3 +1,4 @@
+import { symbols, symbolNotice } from './symbols.js';
 import { hasPositiveCheck } from './oracle.js';
 
 const messages = {
@@ -125,7 +126,7 @@ export function recordingToolbarState(steps, result, preferences, revision, stop
   };
 }
 
-function installToolbar(i18n) {
+function installToolbar(i18n, symbols, symbolNotice) {
   if (window !== window.top) return;
   const mount = () => {
     if (document.getElementById('__buggps_toolbar') || !document.body) return;
@@ -133,18 +134,63 @@ function installToolbar(i18n) {
     host.id = '__buggps_toolbar';
     host.style.cssText = 'all:initial;position:fixed;right:12px;bottom:12px;z-index:2147483647;width:min(360px,calc(100vw - 24px));display:block;color-scheme:dark';
     const root = host.attachShadow({ mode: 'open' });
-    root.innerHTML = `<style>
-      *{box-sizing:border-box}section{font:14px/1.45 system-ui,-apple-system,sans-serif;color:#f1f5f9;background:#151b26;border:1px solid #64748b;border-radius:12px;box-shadow:0 5px 24px #0005;padding:12px;width:100%;max-height:calc(100dvh - 24px);overflow:auto}
-      header{display:flex;gap:8px;align-items:center}.brand{flex:1;min-width:0}strong{font-size:15px}#status{display:block;font-size:12px;color:#cbd5e1;overflow-wrap:anywhere}button,select,summary{font:inherit;min-height:44px;border-radius:7px}button,select{color:inherit;background:#243044;border:1px solid #64748b;padding:8px;cursor:pointer}button{min-width:44px;overflow-wrap:anywhere}button:hover,summary:hover{background:#34445d}button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #a5b4fc;outline-offset:2px}button[aria-pressed=true]{background:#1847a0;border-color:#93c5fd}button:disabled,select:disabled{opacity:.55;cursor:default}select{max-width:110px;width:110px}#collapse,#finish-mini,#cancel-mini,#move-mini{flex:0 0 44px;width:44px}p{margin:8px 0}.hint,.counts{font-size:12px;color:#cbd5e1}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}summary{padding:10px 4px;cursor:pointer}ul{margin:6px 0;padding-left:20px}li{overflow-wrap:anywhere}#checks{font-size:13px}.notice{color:#bfdbfe}#issues,#warning{border:1px solid #e6ae48;border-radius:7px;background:#382b14;color:#ffe3a1;padding:8px;font-size:13px}#warning .grid{grid-template-columns:1fr}footer{display:flex;gap:8px;margin-top:8px}footer button{flex:1}#finish,#finish-mini,#incomplete{background:#762d35;border-color:#e2999f}#finish:hover,#finish-mini:hover,#incomplete:hover{background:#903945}[hidden]{display:none!important}#cancel{background:#243044}#no-error-set{color:#ffe3a1}
-      .check-title{display:flex;align-items:center;justify-content:space-between;gap:8px}
-      .check-title strong{min-width:0;overflow-wrap:anywhere}
-      #undo{max-width:56%;padding:3px 5px;background:none;color:#b4ddd9;text-decoration:underline;text-underline-offset:3px;border:0}
-      #undo:hover{background:#314157}
+    root.innerHTML = `${symbolNotice}<style>
+      *{box-sizing:border-box}
+      section{font:14px/1.45 system-ui,-apple-system,"Microsoft YaHei",sans-serif;color:#f4f9fa;background:#122529;
+        border:1px solid #537074;border-radius:16px;box-shadow:0 8px 30px #0004;padding:12px;width:100%;
+        overflow-wrap:anywhere;max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain}
+      header,.check-title,footer,summary,.brand strong{display:flex;align-items:center;gap:8px}
+      .brand{flex:1;min-width:0}
+      strong{font-size:15px}
+      .brand strong{letter-spacing:-.25px}
+      .brand strong:before{content:"";display:block;background:#ff9581;width:9px;height:9px;border-radius:50%;flex:none}
+      section[data-state=ready] .brand strong:before{background:#64dfbe}
+      section[data-state=issue] .brand strong:before{background:#ffcf72;border-radius:1px;transform:rotate(45deg)}
+      section[data-state=stopped] .brand strong:before{background:#9ab2b6;border-radius:0}
+      #status{display:block;color:#cee1e3;font-size:12px;margin-top:2px}
+      button,select,summary{font:inherit;min-height:44px;border-radius:9px;cursor:pointer}
+      button,select{color:inherit;background:#213a3f;border:1px solid #627d81;padding:8px}
+      button{min-width:44px;overflow-wrap:anywhere}
+      button:hover,summary:hover{background:#324e54}
+      :focus-visible{outline:3px solid #9ce8ff;outline-offset:2px}
+      button[aria-pressed=true]{background:#255a55;border-color:#85ddc9}
+      :disabled{opacity:.6;cursor:default}
+      select{max-width:110px;width:110px}
+      #collapse,#finish-mini,#cancel-mini,#move-mini{flex:0 0 44px;width:44px;font-size:18px}
+      p{margin:6px 0}
+      .hint,.counts{font-size:13px;color:#c2d7db}
+      .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}
+      #capture-actions button{display:flex;align-items:center;justify-content:center;gap:6px;font-weight:650;color:#dafff2;background:#18453e;border-color:#4f9c8b}
+      #capture-actions button:hover{background:#235d53}
+      svg{flex:none}
+      summary{font-size:13px;padding:6px;color:#cde6e7;list-style:none;gap:6px}
+      summary::-webkit-details-marker{display:none}
+      summary svg:last-child{margin-left:auto}
+      details[open] summary svg:last-child{transform:rotate(90deg)}
+      #checks{font-size:13px;border-top:1px solid #365054;margin-top:4px;padding-top:4px}
+      .check-title{justify-content:space-between}
+      .check-title strong{min-width:0}
+      #undo{max-width:56%;padding:3px 5px;background:none;color:#98e4d6;text-decoration:underline;text-underline-offset:3px;border:0}
+      #undo:hover{background:#314c50}
+      ul{list-style:none;padding:0;margin:6px 0}
+      li{display:flex;align-items:start;gap:6px;color:#dbfcf4}
+      li svg{color:#7be5c0}
+      .notice{color:#c9effe}
+      #issues,#warning{border:1px solid #e6ae48;border-radius:8px;background:#382b14;color:#ffe3a1;padding:8px;font-size:13px}
+      #warning .grid{grid-template-columns:1fr}
+      footer{margin-top:8px;align-items:stretch}
+      footer button{flex:1}
+      #finish,#finish-mini{background:#a0ebd7;color:#0b322b;border-color:transparent;font-weight:700}
+      #finish:hover,#finish-mini:hover{background:#bef6e8}
+      #incomplete{background:#762d35;border-color:#e2999f}
+      #incomplete:hover{background:#903945}
+      @media(forced-colors:active){button,select,#capture-actions button,#finish,#finish-mini{border:1px solid ButtonText}:focus-visible{outline-color:Highlight}}
+      [hidden]{display:none!important}
       @media(max-width:400px){header:has(select:not([hidden])){display:grid;grid-template-columns:minmax(0,1fr) auto auto}header:has(select:not([hidden])) .brand{grid-column:1/-1}header select{width:100%;max-width:none}}
     </style>
     <section aria-label="BugGPS"><header><div class="brand"><strong>BugGPS</strong><span id="status" role="status" aria-live="polite" aria-atomic="true"></span></div><select id="language"><option value="zh-CN">简体中文</option><option value="en">English</option><option value="ja">日本語</option><option value="ko">한국어</option><option value="de">Deutsch</option><option value="fr">Français</option><option value="es">Español</option><option value="pt-BR">Português (BR)</option></select><button id="move-mini" hidden></button><button id="cancel-mini" hidden>×</button><button id="finish-mini" hidden>■</button><button id="collapse" aria-controls="body" aria-expanded="true">⌄</button></header>
-      <div id="body"><p id="help" class="hint"></p><div id="capture-actions" class="grid"><button data-k="text"></button><button data-k="visible"></button></div>
-      <details id="extra-controls"><summary id="more"></summary><div class="grid"><button data-k="value"></button><button data-k="hidden"></button><button data-k="no-page-error"></button><button data-k="checkpoint"></button><button id="pin"></button><button id="move"></button></div></details>
+      <div id="body"><p id="help" class="hint"></p><div id="capture-actions" class="grid"><button data-k="text">${symbols.plus}<span></span></button><button data-k="visible">${symbols.review}<span></span></button></div>
+      <details id="extra-controls"><summary>${symbols.dots}<span id="more"></span>${symbols.next}</summary><div class="grid"><button data-k="value"></button><button data-k="hidden"></button><button data-k="no-page-error"></button><button data-k="checkpoint"></button><button id="pin"></button><button id="move"></button></div></details>
       <div id="checks"><div class="check-title"><strong id="summary"></strong><button id="undo" hidden></button></div><p id="expectations"></p><ul id="check-list"></ul><p id="remaining" class="hint" hidden></p><p id="counts" class="counts"></p></div>
       <p id="notice" class="notice" hidden></p><button id="keep-unsynced" hidden></button><p id="issues" role="alert" hidden></p>
       <div id="warning" role="alert" hidden><p id="missing"></p><div class="grid"><button id="continue"></button><button id="incomplete"></button></div></div>
@@ -172,12 +218,14 @@ function installToolbar(i18n) {
       return value.replace(/\{(\w+)\}/g, (_, name) => String(args[name] ?? ''));
     };
     const text = (node, value) => { if (node.textContent !== value) node.textContent = value; };
-    const label = (node, key) => { const value = tr(key); text(node, value); node.title = value; };
+    const label = (node, key) => { const value = tr(key); text(node.querySelector('span') ?? node, value); node.title = value; };
     const render = () => {
       const picking = Boolean(window.__buggpsPickKind);
       const status = state.stopped ? tr('stopped') : finishing ? tr('syncing') : picking ? tr('picking') : state.issueCount ? tr('issueShort', { n: state.issueCount }) : notice ? tr(notice) : tr('recording');
       text(el('status'), status + ' · ' + tr('steps', { n: state.stepCount }));
-      root.querySelector('section').lang = state.language;
+      const section = root.querySelector('section');
+      section.lang = state.language;
+      section.dataset.state = state.stopped ? 'stopped' : warning || state.issueCount ? 'issue' : state.positive ? 'ready' : 'recording';
       el('language').value = state.language;
       el('language').setAttribute('aria-label', tr('language'));
       el('language').hidden = state.collapsed;
@@ -210,7 +258,7 @@ function installToolbar(i18n) {
       text(el('expectations'), state.expectationCount ? tr(state.expectationCount === 1 ? 'expectationOne' : 'expectations', { n: state.expectationCount }) : tr('noExpectation'));
       const entries = state.checks.map((check) => tr(kindKey(check.kind)) + (check.equals === undefined ? '' : ': ' + check.equals));
       if (el('check-list').dataset.value !== JSON.stringify(entries)) {
-        el('check-list').replaceChildren(...entries.map((entry) => { const item = document.createElement('li'); item.textContent = entry; return item; }));
+        el('check-list').replaceChildren(...entries.map((entry) => { const item = document.createElement('li'); item.innerHTML = symbols.check; item.append(document.createTextNode(entry)); return item; }));
         el('check-list').dataset.value = JSON.stringify(entries);
       }
       el('remaining').hidden = state.expectationCount <= entries.length;
@@ -388,4 +436,4 @@ function installToolbar(i18n) {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount, { once: true }); else mount();
 }
 
-export const TOOLBAR_SCRIPT = '(' + installToolbar.toString() + ')(' + JSON.stringify(messages) + ');';
+export const TOOLBAR_SCRIPT = '(' + installToolbar.toString() + ')(' + [messages, symbols, symbolNotice].map(value => JSON.stringify(value)).join(',') + ');';

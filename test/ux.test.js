@@ -196,3 +196,10 @@ test('each toolbar language includes a distinct undo label', () => {
   const labels = Array.from(TOOLBAR_SCRIPT.matchAll(/"undo":"([^"]+)"/g), m => m[1]);
   assert.equal(new Set(labels).size, TOOLBAR_LANGUAGES.length);
 });
+
+test('the self-contained toolbar does not rely on host libraries or interpolate expected values as HTML', () => {
+  assert.doesNotThrow(() => new Function('window', TOOLBAR_SCRIPT)({ top: {} }));
+  assert.match(TOOLBAR_SCRIPT, /document.createTextNode\(entry\)/);
+  assert.match(TOOLBAR_SCRIPT, /Copyright \(c\) 2026 Jakub Antalik/);
+  assert.doesNotMatch(TOOLBAR_SCRIPT, /<script|@import|src="/);
+});
