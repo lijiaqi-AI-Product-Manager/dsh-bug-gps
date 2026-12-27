@@ -68,6 +68,12 @@ ol.bars{padding:0;list-style:none;margin-top:12px}
 .commands code{display:inline-block;max-width:100%;font-size:.93em}
 .tallies{display:flex;flex-wrap:wrap;gap:4px 22px}
 .warn{background:#fff2d9;color:#6e420c}
+.only{display:inline-flex;align-items:center;min-height:44px;cursor:pointer;gap:12px;font-weight:600}
+.only input{margin:0 0 0 5px;width:20px;height:20px;accent-color:var(--teal)}
+.omission{margin-top:16px}
+@media screen{
+  .only:has(:checked)~#records .supported{display:none}
+}
 details{border-bottom:1px solid var(--line)}
 summary{display:grid;grid-template-columns:24px minmax(176px,1fr) 1.4fr 1fr;align-items:center;gap:12px;cursor:pointer;min-height:65px;padding:12px 2px}
 summary:hover{background:var(--soft)}
@@ -122,7 +128,7 @@ footer{padding:26px 0 36px;align-items:start;font-size:13px;color:var(--mute);fl
   .trials li{font-size:12px;padding:3px 0;break-inside:avoid}
   .bars li{margin-bottom:4px}
   body{border:0}
-  header a{display:none}
+  header a,.only{display:none}
   .wrap{padding:0}
   .hero,section{padding:10px 0}
   footer{padding:4px 0;break-before:avoid}

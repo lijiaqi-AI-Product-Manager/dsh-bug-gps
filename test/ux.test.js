@@ -127,3 +127,15 @@ test('timing comparison explains denominators and peaks without invented measure
   assert.match(renderReport(example({ candidate })), /No action timings/);
   assert.doesNotMatch(renderReport(example({ candidate })), /Peak 0/);
 });
+
+test('the review filter is useful only for mixed evidence and separates omitted history', () => {
+  const data = example();
+  assert.doesNotMatch(renderReport(data), /id="attention"/);
+  data.runs.push({ ...data.runs[0], supported: true, verdict: 'VERIFIED' });
+  data.total = 11;
+  data.omitted = 9;
+  const html = renderReport(data);
+  assert.match(html, /Only show runs needing review · 1/);
+  assert.match(html, /Earlier runs outside this export · 9/);
+  assert.match(html, /class="supported"/);
+});

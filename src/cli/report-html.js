@@ -60,15 +60,19 @@ export function renderReport(report, language = 'en') {
     if (run.shortAgrees === false) items.push('short-path-disagrees');
     return items.length ? `<p class="review">${t('复核原因', 'Review')} · <code>${[...new Set(items)].map(escape).join(' · ')}</code></p>` : '';
   };
+  const needsReview = runs.filter(run => !run.supported).length;
+  const filter = needsReview && needsReview < runs.length ? `<label class="only"><input type="checkbox" id="attention" aria-controls="records">
+    ${t('只看需复核的记录', 'Only show runs needing review')} · ${needsReview}</label>` : '';
   const detail = (run, i) => {
     const failed = run.candidate?.trace?.sample?.find(s => s.outcome !== 'pass');
     const location = [failed?.step && step + ' ' + escape(failed.step), failed?.check && t('检查 ', 'Check ') + escape(failed.check)].filter(Boolean);
-    return `<details${i === 0 ? ' open' : ''}>
+    return `<details class="${run.supported ? 'supported' : 'unresolved'}"${i === 0 ? ' open' : ''}>
       <summary>${time(run.at)}<span class="tag">${escape(run.verdict)}</span>
       <strong class="${run.supported ? 'verified' : 'review'}">${run.supported ? matched : review}</strong></summary>
       <div class="detail"><p class="tallies"><span>${t('候选代码', 'Candidate')} · ${tally(run.candidate)}</span> <span>${t('原代码对照', 'Control')} · ${tally(run.control)}</span></p>
 ${location.length ? `<p>${t('首个异常位置', 'First issue in sample')} · ${location.join(' · ')}</p>` : ''}
 ${diagnostics(run)}
+${!run.supported && i ? `<p>${t('下一步', 'Next step')} · ${escape(nextAction(run, language))}</p>` : ''}
       <p class="sub">${patchName(run.patch)} · ${t('代码树', 'Tree')} <code>${escape(run.tree)}</code> · <code>${escape(run.evaluator)}</code></p></div>
     </details>`;
   };
@@ -150,7 +154,9 @@ ${trace ? `<section><h2>${t('候选代码回放', 'Candidate replay')}</h2>
 <p>${t('最大采样间隔', 'Largest sample gap')} · <code>${ms(trace.peakGapMs)}</code></p>
 <p>${t('延迟失败', 'Late failures')} · <code>${escape(trace.lateFailures)}</code>　${t('页面错误', 'Page errors')} · <code>${escape(trace.pageErrors)}</code></p></div></div>${trialList(trace)}</section>` : ''}
 <section id="history"><div class="row"><h2>${t('运行记录', 'Run history')}</h2><small>${t('按完成时间倒序', 'Newest completion first')} · ${runs.length} / ${escape(report.total)}</small></div>
-${runs.map(detail).join('') || `<p>${t('尚无记录', 'No runs yet')}</p>`}
+${filter}
+<div id="records">${runs.map(detail).join('') || `<p>${t('尚无记录', 'No runs yet')}</p>`}</div>
+${report.omitted ? `<p class="sub omission">${t('还有更早的记录未导出。数量', 'Earlier runs outside this export')} · ${escape(report.omitted)}</p>` : ''}
 <div class="note commands">${t('在受信任的原项目中运行', 'In the trusted project, run')} <code>buggps status <span>--require-verified</span></code> ${t('核对当前代码。需要重新回放时，使用', 'to check current evidence. For a new replay use')} <code>buggps verify <span>--id &lt;id&gt;</span></code></div>
 </section></main>
 <footer><span>BugGPS　/　${escape(report.evaluator)}</span><span>${t('报告只反映已保存的场景与观察窗口。', 'Limited to the saved scenario and observation window.')}</span></footer></div></body></html>
