@@ -1,3 +1,5 @@
+import { nextAction } from '../core/advice.js';
+import { symbols, symbolNotice } from '../core/symbols.js';
 import { style } from './report-style.js';
 
 const escape = value => String(value ?? '—').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -79,13 +81,19 @@ ${diagnostics(run)}
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>BugGPS · ${title}</title><style>${style}</style></head>
-<body><div class="wrap">
-<header><span class="brand">${icon}BugGPS</span><a href="#history">${link} ↓</a></header>
-<main><div class="hero">
+<body>${symbolNotice}<div class="wrap" id="top">
+<header><span class="brand">${icon}BugGPS</span><a class="jump" href="#history">${link} ${symbols.next}</a></header>
+<main><div class="hero"><div class="result">
 <div class="eyebrow">${title}　/　${t('离线快照', 'Offline snapshot')}</div>
 <h1 class="${last?.supported ? 'verified' : 'review'}">${summary}</h1>
 <p>${note} ${t('本报告未检查当前工作区。', 'This report did not check the current working tree.')}</p>
 ${last ? time(last.at) : ''}
+</div>
+<aside class="guide">
+<h2>${last?.supported ? symbols.check : symbols.review}${t('下一步', 'Next step')}</h2>
+<p>${escape(nextAction(last, language))}</p>
+${last ? `<small>${patchName(last.patch)} · <code>${escape(last.tree)}</code></small>` : ''}
+</aside>
 ${gap ? `<div class="note warn">${t('部分证据不可用，以下仅展示可读取的记录。项目中跳过的文件数', 'Some evidence is unavailable. Showing readable runs only. Skipped project files')} · ${escape(report.skippedFiles)} ${contract.issues.map(escape).join(' · ')}</div>` : ''}
 </div>
 <dl class="metrics">${metrics.map(([key, value]) => `<div><dt>${key}</dt><dd>${value}</dd></div>`).join('')}</dl>

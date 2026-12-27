@@ -76,3 +76,18 @@ test('attention never silently filters JSON or other commands', () => {
   assert.throws(() => parseCommandLine(['report', '--id', 'one', '--attention']));
   assert.throws(() => parseCommandLine(['status', '--lang', 'xx']));
 });
+
+import { renderReport } from '../src/cli/report-html.js';
+function example(overrides = {}) {
+  return { contract: { binding: 'managed', steps: 3, checkpoints: 0, observeMs: 500, checks: ['text'], issues: [] },
+    total: 1, skippedFiles: 0, evaluator: 'buggps.oracle/v12',
+    runs: [{ at: '2026-01-01T10:00:00.000Z', sameContract: true, verdict: 'FLAKY',
+      supported: false, patch: 'absent', gaps: ['not-verified'], review: [], ...overrides }] };
+}
+test('first screen pairs the historical verdict with scoped advice instead of a generic success', () => {
+  const html = renderReport(example({ verdict: 'VERIFIED', patch: 'missing', gaps: ['patch-missing'] }), 'zh-CN');
+  assert.ok(html.indexOf('核对原始记录') < html.indexOf('最近一次验证'));
+  assert.match(html, /补丁缺失/);
+  assert.match(html, /Copyright .* Jakub Antalik/);
+  assert.doesNotMatch(html, /<script|src=|本次验证通过/);
+});
