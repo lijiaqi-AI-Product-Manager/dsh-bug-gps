@@ -126,7 +126,25 @@ export function recordingToolbarState(steps, result, preferences, revision, stop
   };
 }
 
-function installToolbar(i18n, symbols, symbolNotice) {
+// Prefer the saved location, then its horizontal or vertical mirror. Score
+// actual overlap in CSS pixels when no corner clears a large focused target.
+export function leastObscured(preferred, panel, focus, viewport) {
+  const opposite = corner => (corner[0] === 't' ? 'b' : 't') + corner[1];
+  const across = corner => corner[0] + (corner[1] === 'l' ? 'r' : 'l');
+  let best = preferred;
+  let score = Infinity;
+  for (const corner of [preferred, across(preferred), opposite(preferred), opposite(across(preferred))]) {
+    const x = corner[1] === 'l' ? 12 : viewport.width - panel.width - 12;
+    const y = corner[0] === 't' ? 12 : viewport.height - panel.height - 12;
+    const w = Math.min(x + panel.width, focus.right + 6) - Math.max(x, focus.left - 6);
+    const h = Math.min(y + panel.height, focus.bottom + 6) - Math.max(y, focus.top - 6);
+    if (w <= 0 || h <= 0) return corner;
+    if (w * h < score) { best = corner; score = w * h; }
+  }
+  return best;
+}
+
+function installToolbar(i18n, symbols, symbolNotice, leastObscured) {
   if (window !== window.top) return;
   const mount = () => {
     if (document.getElementById('__buggps_toolbar') || !document.body) return;
@@ -219,6 +237,23 @@ function installToolbar(i18n, symbols, symbolNotice) {
     };
     const text = (node, value) => { if (node.textContent !== value) node.textContent = value; };
     const label = (node, key) => { const value = tr(key); text(node.querySelector('span') ?? node, value); node.title = value; };
+    let temporaryCorner;
+    const position = () => {
+      const corner = temporaryCorner ?? state.corner;
+      const left = corner.endsWith('l'); const top = corner.startsWith('t');
+      host.style.left = left ? '12px' : ''; host.style.right = left ? '' : '12px';
+      host.style.top = top ? '12px' : ''; host.style.bottom = top ? '' : '12px';
+    };
+    document.addEventListener('focusin', event => {
+      if (event.target === host || !(event.target instanceof Element)) return;
+      const target = event.target;
+      requestAnimationFrame(() => {
+        if (target !== document.activeElement || !target.isConnected || state.stopped) return;
+        temporaryCorner = leastObscured(state.corner, host.getBoundingClientRect(),
+          target.getBoundingClientRect(), { width: innerWidth, height: innerHeight });
+        position();
+      });
+    }, true);
     const render = () => {
       const picking = Boolean(window.__buggpsPickKind);
       const status = state.stopped ? tr('stopped') : finishing ? tr('syncing') : picking ? tr('picking') : state.issueCount ? tr('issueShort', { n: state.issueCount }) : notice ? tr(notice) : tr('recording');
@@ -237,7 +272,7 @@ function installToolbar(i18n, symbols, symbolNotice) {
       move.hidden = !state.collapsed;
       move.title = tr('move');
       move.setAttribute('aria-label', move.title);
-      text(move, state.corner.startsWith('t') ? '↓' : '↑');
+      text(move, (temporaryCorner ?? state.corner).startsWith('t') ? '↓' : '↑');
       el('keep-unsynced').hidden = warning || notice !== 'syncFailed' || state.stopped;
       label(el('keep-unsynced'), 'incomplete');
       text(el('collapse'), state.collapsed ? '⌃' : '⌄');
@@ -270,9 +305,7 @@ function installToolbar(i18n, symbols, symbolNotice) {
       if (notice) text(el('notice'), tr(notice));
       el('warning').hidden = !warning;
       text(el('missing'), warning ? tr(state.issueCount ? 'unsupported-input' : 'missing') : '');
-      const left = state.corner.endsWith('l'); const top = state.corner.startsWith('t');
-      host.style.left = left ? '12px' : ''; host.style.right = left ? '' : '12px';
-      host.style.top = top ? '12px' : ''; host.style.bottom = top ? '' : '12px';
+      position();
       for (const control of root.querySelectorAll('button,select')) control.disabled = state.stopped || finishing;
       label(el('undo'), 'undo');
       el('undo').hidden = !state.canUndo;
@@ -386,11 +419,13 @@ function installToolbar(i18n, symbols, symbolNotice) {
     // A bottom sheet or a fixed submit button can remain underneath even
     // the compact picker. Jump directly to the opposite vertical edge.
     el('move-mini').addEventListener('click', () => {
-      state.corner = (state.corner.startsWith('t') ? 'b' : 't') + state.corner[1];
+      const current = temporaryCorner ?? state.corner;
+      state.corner = (current.startsWith('t') ? 'b' : 't') + current[1];
+      temporaryCorner = undefined;
       render();
       void submit({ type: 'toolbar', corner: state.corner });
     });
-    el('move').addEventListener('click', () => { const corners = ['br', 'bl', 'tl', 'tr']; state.corner = corners[(corners.indexOf(state.corner) + 1) % corners.length]; render(); void submit({ type: 'toolbar', corner: state.corner }); });
+    el('move').addEventListener('click', () => { const corners = ['br', 'bl', 'tl', 'tr']; state.corner = corners[(corners.indexOf(temporaryCorner ?? state.corner) + 1) % corners.length]; temporaryCorner = undefined; render(); void submit({ type: 'toolbar', corner: state.corner }); });
     el('undo').addEventListener('click', async () => {
       if (!state.canUndo || undoing || finishing || state.stopped) return;
       undoing = true; notice = null; render();
@@ -436,4 +471,4 @@ function installToolbar(i18n, symbols, symbolNotice) {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount, { once: true }); else mount();
 }
 
-export const TOOLBAR_SCRIPT = '(' + installToolbar.toString() + ')(' + [messages, symbols, symbolNotice].map(value => JSON.stringify(value)).join(',') + ');';
+export const TOOLBAR_SCRIPT = '(' + installToolbar.toString() + ')(' + [messages, symbols, symbolNotice].map(value => JSON.stringify(value)).join(',') + ',' + leastObscured.toString() + ');';

@@ -500,3 +500,16 @@ test('undo works by keyboard across navigation without adding an app action', as
   await ui.locator('#continue').waitFor();
   assert.deepEqual((await rec.stop()).map(s => s.action), ['goto', 'click']);
 });
+
+test('focus avoidance clears a fixed control without rewriting the preferred corner', async t => {
+  const { page, ui } = await begin(t);
+  await page.setViewportSize({ width: 320, height: 812 });
+  await ui.locator('#collapse').click();
+  await page.locator('#add').evaluate(button => {
+    button.style.cssText = 'position:fixed;bottom:20px;right:20px';
+    button.focus();
+  });
+  await page.waitForFunction(() => document.querySelector('#__buggps_toolbar').getBoundingClientRect().top < 20);
+  assert.equal(await page.evaluate(() => window.__buggpsToolbarState.corner), 'br');
+  assert.equal(await page.locator('#add').evaluate(button => button === document.activeElement), true);
+});

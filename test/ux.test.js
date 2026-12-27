@@ -203,3 +203,13 @@ test('the self-contained toolbar does not rely on host libraries or interpolate 
   assert.match(TOOLBAR_SCRIPT, /Copyright \(c\) 2026 Jakub Antalik/);
   assert.doesNotMatch(TOOLBAR_SCRIPT, /<script|@import|src="/);
 });
+
+import { leastObscured } from '../src/core/recording-toolbar.js';
+for (const [width, target, expected] of [
+  [1440, [1300, 710], 'bl'], [320, [120, 750], 'tr'], [320, [150, 20], 'br'],
+  [768, [21, 660], 'br'], [768, [700, 690], 'bl'], [320, [75, 400], 'br'],
+]) test('temporary focus avoidance at ' + width + ' over ' + target, () => {
+  const [left, top] = target;
+  const panel = { width: Math.min(width - 24, 360), height: 355 };
+  assert.equal(leastObscured('br', panel, { left, top, right: left + 50, bottom: top + 30 }, { width, height: 812 }), expected);
+});
