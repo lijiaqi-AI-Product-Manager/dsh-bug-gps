@@ -103,7 +103,10 @@ jobs:
           (cd fetched && sha256sum -c SHA256SUMS)
           cmp ./*.tgz fetched/*.tgz
 
+  # Opt in after configuring trusted publishing or NPM_TOKEN. Without it,
+  # maintainers publish the verified GitHub archive with interactive npm auth.
   npm:
+    if: vars.BUGGPS_NPM_PUBLISH == 'true'
     needs: github
     permissions:
       contents: read

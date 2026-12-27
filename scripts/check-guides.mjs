@@ -19,7 +19,7 @@ for (const name of [...guides, ...docs]) {
     for (const token of [
       'npm install --ignore-scripts ' + download, 'npx --no-install buggps demo cart --run',
       'npx --no-install buggps status --repo cart --id coupon --require-verified',
-      'buggps inspect ', 'buggps report ', 'buggps doctor --standalone', EVALUATOR_VERSION,
+      'buggps status --repo cart --attention --lang ', 'buggps inspect ', 'buggps report ', 'buggps doctor --standalone', EVALUATOR_VERSION,
       ...engines.dsh.split(' || '),
     ]) assert.ok(body.includes(token), name + ' lacks ' + token);
     assert.doesNotMatch(body, /dsh-bug-gps@1\.|git checkout --detach [a-f\d]{40}/, name);
@@ -51,4 +51,8 @@ for (const [name, body] of [
   assert.ok(body.includes(EVALUATOR_VERSION), name + ' lacks ' + EVALUATOR_VERSION);
 }
 assert.ok((await text('docs/release.md')).includes(archive));
+const workflow = await text('.github/workflows/release.yml');
+assert.match(workflow, /npm:\n    if: vars\.BUGGPS_NPM_PUBLISH == 'true'\n    needs: github/);
+assert.ok(workflow.includes('cmp ./*.tgz fetched/*.tgz'));
+assert.ok(workflow.includes('sha256sum -c SHA256SUMS'));
 console.log(`Checked ${guides.length} localized guides, ${links} local links, release notes and two offline reports.`);

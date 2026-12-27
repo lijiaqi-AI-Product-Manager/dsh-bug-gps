@@ -1,6 +1,6 @@
 # 插件目录与市场分发
 
-BugGPS 2.0.0 的[安装指南](installation.md)提供固定版本的安装方法。以下收录与投递记录对应 1.0.0，升级代码不会自动更新第三方目录。检索、收录、安装和推荐分别核对，不将一种状态当作另一种。规则核对日期：2026-11-04。各入口的实际提交链接、观察记录和后续条件见[状态清单](../distribution/targets.json)；[历史汇总](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/issues/82)保留关闭前的投递记录。
+BugGPS 2.1.0 的[安装指南](installation.md)提供固定版本的安装方法。以下收录与投递记录对应 1.0.0，升级代码不会自动更新第三方目录。检索、收录、安装和推荐分别核对，不将一种状态当作另一种。规则核对日期：2026-11-04。各入口的实际提交链接、观察记录和后续条件见[状态清单](../distribution/targets.json)；[历史汇总](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/issues/82)保留关闭前的投递记录。
 
 仓库已设置双语功能说明及 `dsh-plugin`、`dsh`、`deepseek-harness` 等相关 topic。包声明 `dsh.bundle.patch`、真实 JavaScript 入口、MIT 许可、准确的仓库映射和精确 DSH 兼容范围，安装不依赖构建脚本。市场元数据声明 `headless` / `web`；需要重启，并配置目标项目、Git、已有浏览器和开发服务。桌面路径尚未完成独立验收，不提前声明。
 

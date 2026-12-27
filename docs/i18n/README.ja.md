@@ -17,7 +17,7 @@ BugGPS はコマンドラインでも DeepSeek Harness でも使えます。ブ�
 Node.js 20 以上、Git、Edge または Chrome を用意して、空のフォルダーで実行します。CLI 単体なら DSH は不要です。
 
 ```sh
-npm install --ignore-scripts https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/releases/download/v2.0.0/dsh-bug-gps-2.0.0.tgz
+npm install --ignore-scripts https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/releases/download/v2.1.0/dsh-bug-gps-2.1.0.tgz
 npx --no-install buggps demo cart --run --lang en
 npx --no-install buggps status --repo cart --id coupon --require-verified
 ```
@@ -38,18 +38,22 @@ npx --no-install buggps inspect --repo cart --case cart/coupon.json
 npx --no-install buggps report --repo cart --id coupon --out report.html --lang en
 ```
 
-**1.x → 2.0.0** · `buggps.oracle/v12`
+**2.1** · Enter またはスペースで対象を選び、期待値の編集は直近 10 回まで取り消せます。端末やレポートで要確認の項目を絞り込めます。2.0 のロックは同じ評価器を使用します。
+
+`npx --no-install buggps status --repo cart --attention --lang en`
+
+**1.x → 2.1.0** · `buggps.oracle/v12`
 
 以前の記録は残し、元のコードで失敗を再現し、新しい ID で条件を固定し直してください。 更新後は古いブラウザー記録を取り直してください。固定時に記録したテキスト、入力値、表示状態を確認します。埋め込みフレームや別タブの操作は未完了の記録になります。
 
 ## DSH に読み込む
 
-Windows では実際の DSH をヘッドレスで起動し、モデルの応答をスクリプトで与えて検証しました。 [DSH 0.2.1-rc.5 / 0.3.0-rc.4](../host-compatibility.md) · [2.0.0](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/releases/tag/v2.0.0) · [CLI / DSH](../installation.md)
+Windows では実際の DSH をヘッドレスで起動し、モデルの応答をスクリプトで与えて検証しました。 [DSH 0.2.1-rc.5 / 0.3.0-rc.4](../host-compatibility.md) · [2.1.0](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/releases/tag/v2.1.0) · [CLI / DSH](../installation.md)
 
 `dsh plugin` で読み込む場合は、PATH 上の **pnpm ≥10** も必要です。
 
 ```sh
-dsh plugin --profile PROFILE add "/absolute/path/dsh-bug-gps-2.0.0.tgz"
+dsh plugin --profile PROFILE add "/absolute/path/dsh-bug-gps-2.1.0.tgz"
 dsh --profile PROFILE --dump-config
 ```
 

@@ -1,17 +1,17 @@
-# 安装和升级 BugGPS 2.0.0
+# 安装和升级 BugGPS 2.1.0
 
 ## 单独使用命令行
 
 准备 Node.js 20 或更高版本、Git，以及本机安装的 Edge 或 Chrome。请在空目录安装固定版本，独立使用无需 DSH、pnpm 或模型账号。
 
 ```sh
-npm install --ignore-scripts https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/releases/download/v2.0.0/dsh-bug-gps-2.0.0.tgz
+npm install --ignore-scripts https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/releases/download/v2.1.0/dsh-bug-gps-2.1.0.tgz
 npx --no-install buggps --version
 npx --no-install buggps demo cart --run --lang zh-CN
 npx --no-install buggps status --repo cart --id coupon --require-verified
 ```
 
-也可以从 [GitHub Release](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/releases/tag/v2.0.0) 下载 `dsh-bug-gps-2.0.0.tgz` 和 `SHA256SUMS`。用 `Get-FileHash .\dsh-bug-gps-2.0.0.tgz -Algorithm SHA256` 或 `sha256sum dsh-bug-gps-2.0.0.tgz` 核对摘要，再运行 `npm install --ignore-scripts ./dsh-bug-gps-2.0.0.tgz`。npm 注册表独立发布。如需从注册表安装，先用 `npm view dsh-bug-gps@2.0.0 version` 确认准确版本可见，再使用 `npm install --ignore-scripts --save-exact dsh-bug-gps@2.0.0`。
+也可以从 [GitHub Release](https://github.com/lijiaqi-AI-Product-Manager/dsh-bug-gps/releases/tag/v2.1.0) 下载 `dsh-bug-gps-2.1.0.tgz` 和 `SHA256SUMS`。用 `Get-FileHash .\dsh-bug-gps-2.1.0.tgz -Algorithm SHA256` 或 `sha256sum dsh-bug-gps-2.1.0.tgz` 核对摘要，再运行 `npm install --ignore-scripts ./dsh-bug-gps-2.1.0.tgz`。npm 注册表独立发布。如需从注册表安装，先用 `npm view dsh-bug-gps@2.1.0 version` 确认准确版本可见，再使用 `npm install --ignore-scripts --save-exact dsh-bug-gps@2.1.0`。
 
 示例只在新目录创建购物车，应用预设修改并独立复跑原代码。查看 `cart/.buggps/reports/coupon.html`。想自己修复时，运行 `npx --no-install buggps demo manual-cart`，按提示操作。再次运行请更换目录名。
 
@@ -20,11 +20,15 @@ npx --no-install buggps status --repo cart --id coupon --require-verified
 核对[宿主与 Node 版本表](host-compatibility.md)。Windows 无界面测试覆盖了 DSH 0.2.1-rc.5 和 0.3.0-rc.4。新宿主需要的 Node 版本高于独立 CLI 的下限。安装插件时将 pnpm ≥10 放在 PATH 中。下载上面的安装包，使用当前实例对应的 Profile 和文件绝对路径。
 
 ```sh
-dsh plugin --profile headless add "/absolute/path/dsh-bug-gps-2.0.0.tgz"
+dsh plugin --profile headless add "/absolute/path/dsh-bug-gps-2.1.0.tgz"
 dsh --profile headless --dump-config
 ```
 
 确认配置层包含 `dsh-bug-gps` 后重启该实例，在可信项目调用 `buggps_status` 检查工具是否注册。Web 实例使用自己的 `web` Profile。桌面入口和内置版本需单独确认。状态摘要默认不向模型展示业务预期和观察值。需要完整内容且可共享时，同时提供 `case_id` 和 `include_details: true`。
+
+## 从 2.0 迁移
+
+保留用例、锁和运行文件。2.1 沿用 `buggps.oracle/v12`，旧版证据缺少可选的时序摘要仍然可读。若样本与通过结论矛盾，`inconsistent-trace` 会阻止作为当前验证通过。先保留现场，在可信代码上重新验证。使用 `status --attention --lang zh-CN` 查待处理项，程序读取请改用 `status --json`。
 
 ## 从 1.x 迁移
 
@@ -50,12 +54,14 @@ dsh --profile headless --dump-config
 
 ## English
 
-Install the exact GitHub archive with the first command above. You can also download the archive and `SHA256SUMS`, verify the archive and run `npm install --ignore-scripts ./dsh-bug-gps-2.0.0.tgz`. Registry publication is independent. Check `npm view dsh-bug-gps@2.0.0 version` before using an npm registry pin.
+Install the exact GitHub archive with the first command above. You can also download the archive and `SHA256SUMS`, verify the archive and run `npm install --ignore-scripts ./dsh-bug-gps-2.1.0.tgz`. Registry publication is independent. Check `npm view dsh-bug-gps@2.1.0 version` before using an npm registry pin.
 
 For the standalone CLI, install Node 20 or later, Git and Chrome or Edge. Run the example with `--lang en` in a new directory. It edits only the seeded app, checks the candidate, reruns the original code and writes `cart/.buggps/reports/coupon.html`. The separate `status --require-verified` command checks whether the saved evidence applies to the current tree. Use a fresh output name outside the tracked source tree when exporting another report.
 
 For DSH, check the [exact host and Node matrix](host-compatibility.md) and make pnpm ≥10 available. Replace the path above with the absolute path to the downloaded archive and use your instance's profile. Restart the same instance, then call `buggps_status` in the target project. Windows headless integration used real hosts and scripted model responses. Desktop installation needs separate confirmation. Status omits application text by default. Only request `include_details: true` for a named `case_id` if it is appropriate to share those values.
 
-Keep old records and the original source. Check the local `serve` command, use a dedicated port and stay on the managed origin. Run only trusted code. Replace custom Windows batch wrappers with executables or Node scripts. Use `doctor --standalone` for prerequisites and `inspect --case case.json` to check input without replay. Re-record drafts that lack `buggps.capture/v2` evidence. Use one top-level page. Under `buggps.oracle/v12`, reproduce the original failure again, use a fresh case ID, then verify the candidate. The [historical evidence](verification/1.0.0/README.md) retains its original scope.
+**From 2.0** Keep the saved cases and locks. Version 2.1 uses the same evaluator. Review `inconsistent-trace` with a fresh replay if a saved trial contradicts a passing tally.
+
+**From 1.x** Keep old records and the original source. Check the local `serve` command, use a dedicated port and stay on the managed origin. Run only trusted code. Replace custom Windows batch wrappers with executables or Node scripts. Use `doctor --standalone` for prerequisites and `inspect --case case.json` to check input without replay. Re-record drafts that lack `buggps.capture/v2` evidence. Use one top-level page. Under `buggps.oracle/v12`, reproduce the original failure again, use a fresh case ID, then verify the candidate. The [historical evidence](verification/1.0.0/README.md) retains its original scope.
 
 To remove a local install, run `npm uninstall dsh-bug-gps`. For DSH, use the removal commands above with the same profile, then restart. Project evidence stays in place.
