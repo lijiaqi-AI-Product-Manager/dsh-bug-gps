@@ -245,3 +245,8 @@ test('printing uses a compact sample layout only for rows with no location', () 
   assert.match(html, /\.trials ol:not\(:has\(span:not\(:empty\)\)\)/);
   assert.match(html, /class="scope"/);
 });
+
+test('empty phases and complete trial samples leave no trailing spaces in exported HTML', () => {
+  const candidate = { status: 'NOT_REPRODUCED', trace: { sample: [{ run: 1, outcome: 'pass' }], omitted: 0 } };
+  for (const lang of ['en', 'zh-CN']) assert.doesNotMatch(renderReport(example({ candidate }), lang), /[ \t]+$/m);
+});

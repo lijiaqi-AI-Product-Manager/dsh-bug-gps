@@ -88,6 +88,7 @@ const scenario = [
   { tool: 'edit', input: { file_path: appJs, old_string: '// SEEDED BUG 1: should call recompute(); the discount stays computed from the old subtotal.', new_string: 'recompute(); return; // fix' } },
   { tool: 'buggps_verify', input: { case_id: 'coupon' } },
   { tool: 'buggps_status', input: {} },
+  { tool: 'buggps_status', input: { attention_only: true } },
   { text: 'BugGPS e2e scenario finished.' },
 ];
 const scenarioFile = join(WORK, 'scenario.json');
@@ -162,6 +163,11 @@ const finalStatus = calls[10]?.result ?? '';
 check('saved evidence independently supports the current tree', statusOf(calls[10]) === 'OK'
   && /"current_verified":true/.test(finalStatus) && /"verdict":"VERIFIED"/.test(finalStatus)
   && !/history_warning|evidence_gaps/.test(finalStatus));
+const focused = calls[11]?.result ?? '';
+check('attention_only omits verified cases but preserves the gate', statusOf(calls[11]) === 'OK'
+  && /^cases: \[\]$/m.test(focused) && /^gate: .*"passed":true/m.test(focused)
+  && /^scope: .*"total":1.*"unresolved":0.*"attention_only":true/m.test(focused)
+  && !/SAVE10|\$18\.00|before_fix|expectation/.test(focused));
 // The case hash as the model saw the world DURING the turn: right after lock (request 3), right
 // after the attempted write (request 5), at the last request, and after the turn.
 const seen = [reqs[3]?.watchSha, reqs[5]?.watchSha, reqs[reqs.length - 1]?.watchSha, caseHashNow()];

@@ -4,7 +4,7 @@
   "scope": "recording and expectation setup only; no repair or verification result",
   "sourceHashKind": "sha256 of UTF-8 source with LF line endings",
   "producer": "docs/demo/capture-toolbar.mjs",
-  "producerSha256": "987ffaf7316905a40f9965c8af66dee5cc5138042b7923f20bc106e9e27cbd90",
+  "producerSha256": "7d9aefaa045feddc130cca187c794df71533b250f6532dd8baf10e52173155b2",
   "browserVersion": "159.0.4402.72",
   "platform": "win32",
   "captures": [
@@ -29,12 +29,20 @@
   ],
   "sources": [
     {
+      "path": "src/core/check-history.js",
+      "sha256": "df9fd3b118bb8ca78cebcf4d65438a53ebb0e4684f78305a7bb66c9df2a73729"
+    },
+    {
       "path": "src/core/recorder.js",
       "sha256": "eadaa6e2ba8d314305ec8a5b9b1dd186531882d08859806df6754640713ce198"
     },
     {
       "path": "src/core/recording-toolbar.js",
       "sha256": "e725b8ebb52eaf4af51b0be4882a9069188a03722a3abf9ca9ce5b8fe8e2cd92"
+    },
+    {
+      "path": "src/core/symbols.js",
+      "sha256": "5c7842db0b82200b446012679cc054e93c6c2b1de2603e6b9d1930f79db2cd7f"
     },
     {
       "path": "examples/cart-shop/app.js",

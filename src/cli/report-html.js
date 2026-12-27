@@ -49,7 +49,7 @@ export function renderReport(report, language = 'en') {
             : passed ? t('未复现问题', 'Not reproduced') : t('需检查此阶段', 'Review this phase');
     const origin = phase?.sameOrigin === false ? t('来源未确认', 'Unconfirmed origin') : '';
     return `<li class="${color}"><h3>${label}</h3><span class="phase">${description}</span><span class="number">${tally(phase)}</span>
-      ${state ? `<span class="tag">${escape(state)}</span>` : ''}
+${state ? `<span class="tag">${escape(state)}</span>` : ''}
       <small>${[ms(phase?.durationMs), origin].filter(Boolean).join(' · ')}</small></li>`;
   };
   const metrics = [
@@ -103,7 +103,7 @@ ${!run.supported && i ? `<p>${t('下一步', 'Next step')} · ${escape(nextActio
         <strong class="${row.outcome === 'pass' ? 'verified' : 'fail'}">${outcome(row.outcome)}${row.late ? t(' · 延迟', ' · Late') : ''}</strong>
         <span>${at.join(' · ')}</span><code>${ms(row.ms)}</code></li>`;
     }).join('')}</ol>
-    ${trace.omitted ? `<small>${t('未列出其余轮次', 'Other trials omitted')} · ${escape(trace.omitted)}</small>` : ''}
+${trace.omitted ? `<small>${t('未列出其余轮次', 'Other trials omitted')} · ${escape(trace.omitted)}</small>` : ''}
     </div>`;
   };
   const trace = last?.candidate?.trace;

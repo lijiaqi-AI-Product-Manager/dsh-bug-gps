@@ -52,7 +52,7 @@ assert.equal(toolbar.schema, 'buggps.toolbar-capture/v1');
 assert.equal(toolbar.producerSha256, await source('docs/demo/capture-toolbar.mjs'));
 assert.deepEqual(toolbar.sources.map(s => s.path).sort(), [
   'examples/cart-shop/app.js', 'examples/cart-shop/index.html',
-  'src/core/recorder.js', 'src/core/recording-toolbar.js',
+  'src/core/check-history.js', 'src/core/recorder.js', 'src/core/recording-toolbar.js', 'src/core/symbols.js',
 ]);
 for (const input of toolbar.sources) assert.equal(await source(input.path), input.sha256, input.path);
 assert.deepEqual(toolbar.captures.map(c => c.language).sort(), ['en', 'zh-CN']);
