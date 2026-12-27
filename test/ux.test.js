@@ -46,3 +46,15 @@ for (const [code, expected] of Object.entries({
 })) test('evidence warning takes precedence over VERIFIED: ' + code, () => {
   assert.match(nextAction({ verdict: 'VERIFIED', supported: false, gaps: [code] }), expected);
 });
+
+import { reportText } from '../src/core/report.js';
+test('the report locale applies to the terminal and missing evidence advice', () => {
+  const data = { contract: { binding: 'external', steps: 2, checks: ['text'], issues: ['invalid-case'] },
+    runs: [{ at: '2026', supported: false, verdict: 'FLAKY', gaps: ['not-verified'], review: [] }], skippedFiles: 3, total: 4 };
+  const output = reportText(data, 'zh-CN');
+  for (const snippet of ['外部服务', '未检查当前代码', '用例需复核', '对比各轮差异', '1 / 4', '3 条项目记录不可读']) {
+    assert.ok(output.includes(snippet), snippet);
+  }
+  assert.match(reportText(data), /Case review · invalid-case/);
+  assert.match(reportText({ ...data, runs: [] }, 'zh-CN'), /修改应用后/);
+});

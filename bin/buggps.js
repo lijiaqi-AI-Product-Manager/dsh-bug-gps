@@ -73,13 +73,13 @@ try {
   }
   else if (cmd === 'report') {
     const result = await caseReport(resolve(o.repo), o.id, { limit: o.limit });
-    let message = reportText(result);
+    let message = reportText(result, o.lang);
     if (o.out) {
       const { renderReport } = await import('../src/cli/report-html.js');
       const output = resolve(o.out);
       await mkdir(dirname(output), { recursive: true });
       await writeNewFile(output, renderReport(result, o.lang));
-      message += '\nOffline report saved: ' + output;
+      message += (o.lang === 'zh-CN' ? '\n离线报告已保存至 ' : '\nOffline report saved: ') + output;
     }
     print(message, result);
     process.exitCode = 0;
