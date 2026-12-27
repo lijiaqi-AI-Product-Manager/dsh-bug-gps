@@ -39,6 +39,7 @@ for (const lang of ['en', 'zh-CN']) {
   const html = await text('docs/media/verification.' + lang + '.html');
   assert.ok(html.includes('<html lang="' + lang + '">') && html.includes(EVALUATOR_VERSION));
   assert.ok(html.includes('VERIFIED') && html.includes("default-src 'none'"));
+  assert.doesNotMatch(html, /[ \t]+$/m);
   assert.ok(html.includes('class="trials"') && html.includes('class="guide"'), 'Outdated report sample');
   assert.ok(html.includes('Copyright (c) 2026 Jakub Antalik'), 'Keep the source notice in standalone HTML');
   assert.doesNotMatch(html, /<script|<iframe|<form|file:\/\/|\/(?:home|Users|tmp)\/|\b[a-z]:[\\/]|localhost|127\.0\.0\.1|BUGGPS_SECRET_|SAVE10/i);
