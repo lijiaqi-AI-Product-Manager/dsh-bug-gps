@@ -223,3 +223,8 @@ test('the localized picker exposes its keyboard path and escape in each language
 test('invalid value picks have actionable help in every locale', () => {
   assert.equal([...TOOLBAR_SCRIPT.matchAll(/"field-required":"([^"]+)"/g)].length, TOOLBAR_LANGUAGES.length);
 });
+
+test('the preview overlay is isolated from accessibility and pointer input', () => {
+  assert.match(TOOLBAR_SCRIPT, /id="preview" aria-hidden="true" hidden/);
+  assert.match(TOOLBAR_SCRIPT, /#preview\{position:fixed;pointer-events:none/);
+});

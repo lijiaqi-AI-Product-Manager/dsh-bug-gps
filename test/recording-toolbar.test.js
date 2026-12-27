@@ -554,3 +554,17 @@ test('a wrapped input remains the value target instead of its enclosing group', 
   assert.equal(rec.result.expectedFrom, '2');
   assert.equal(rec.result.expectation.equals, '3');
 });
+
+test('the picker previews its actual target without mutating app styles or intercepting clicks', async t => {
+  const { rec, page, ui } = await begin(t);
+  await ui.locator('[data-k=visible]').click();
+  await page.locator('h1').hover();
+  const preview = ui.locator('#preview');
+  await preview.waitFor();
+  assert.equal(await page.locator('h1').getAttribute('style'), null);
+  assert.equal(await preview.evaluate(el => getComputedStyle(el).pointerEvents), 'none');
+  await page.locator('h1').click();
+  await ui.locator('#undo').waitFor();
+  assert.equal(await preview.isVisible(), false);
+  assert.equal(rec.result.expectation.kind, 'visible');
+});

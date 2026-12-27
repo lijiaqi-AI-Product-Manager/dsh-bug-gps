@@ -364,6 +364,22 @@ const RECORDER_SCRIPT = String.raw`(() => {
     }, true);
   }
 
+  const pickTarget = (raw, kind) => {
+    const field = raw.closest('input,textarea,select') || raw.closest('label')?.control;
+    const target = (kind === 'value' || kind === 'checkpoint') && field ? field : raw.closest('[data-testid]') || raw;
+    if ((field && isSecret(field)) || isSecret(target)) return { issue: 'secret-refused' };
+    if (kind === 'value' && !field?.matches('input,textarea,select')) return { issue: 'field-required' };
+    return { target };
+  };
+  for (const type of ['pointerover', 'focusin']) listen(type, e => {
+    if (!window.__buggpsPickKind) return;
+    const target = !fromToolbar(e) && e.target instanceof Element && e.target !== document.body
+      && e.target !== document.documentElement ? pickTarget(e.target, window.__buggpsPickKind).target : null;
+    window.__buggpsPreviewTarget?.(target);
+  });
+  for (const type of ['pointerout', 'focusout', 'scroll']) listen(type, () => {
+    if (window.__buggpsPickKind) window.__buggpsPreviewTarget?.(null);
+  });
   const pick = (e, kind) => {
     e.preventDefault();
     e.stopImmediatePropagation();
@@ -371,14 +387,8 @@ const RECORDER_SCRIPT = String.raw`(() => {
     window.__buggpsSelectionChanged && window.__buggpsSelectionChanged();
     if (!(e.target instanceof Element)) return;
     // Check the actual field before considering a parent group's test id.
-    const field = e.target.closest('input,textarea,select') || e.target.closest('label')?.control;
-    if (field && isSecret(field)) { window.__buggpsToast?.('secret-refused'); return; }
-    if (kind === 'value' && !field?.matches('input,textarea,select')) {
-      window.__buggpsToast?.('field-required');
-      return;
-    }
-    const el = (kind === 'value' || kind === 'checkpoint') && field ? field : e.target.closest('[data-testid]') || e.target;
-    if (isSecret(el)) { window.__buggpsToast?.('secret-refused'); return; }
+    const { target: el, issue } = pickTarget(e.target, kind);
+    if (issue) { window.__buggpsToast?.(issue); return; }
     const target = candidates(el);
     if (!target.length) target.push({ by: 'text', value: clean(el.textContent).slice(0, 80) });
     if (kind === 'checkpoint') {

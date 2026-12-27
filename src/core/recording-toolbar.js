@@ -216,9 +216,11 @@ function installToolbar(i18n, symbols, symbolNotice, leastObscured) {
       #incomplete{background:#762d35;border-color:#e2999f}
       #incomplete:hover{background:#903945}
       @media(forced-colors:active){button,select,#capture-actions button,#finish,#finish-mini{border:1px solid ButtonText}:focus-visible{outline-color:Highlight}}
+      #preview{position:fixed;pointer-events:none;border:3px solid #00b68c;outline:2px solid #10302a;border-radius:6px}
       [hidden]{display:none!important}
       @media(max-width:400px){header:has(select:not([hidden])){display:grid;grid-template-columns:minmax(0,1fr) auto auto}header:has(select:not([hidden])) .brand{grid-column:1/-1}header select{width:100%;max-width:none}}
     </style>
+    <div id="preview" aria-hidden="true" hidden></div>
     <section aria-label="BugGPS"><header><div class="brand"><strong>BugGPS</strong><span id="status" role="status" aria-live="polite" aria-atomic="true"></span></div><select id="language"><option value="zh-CN">简体中文</option><option value="en">English</option><option value="ja">日本語</option><option value="ko">한국어</option><option value="de">Deutsch</option><option value="fr">Français</option><option value="es">Español</option><option value="pt-BR">Português (BR)</option></select><button id="move-mini" hidden></button><button id="cancel-mini" hidden>×</button><button id="finish-mini" hidden>■</button><button id="collapse" aria-controls="body" aria-expanded="true">⌄</button></header>
       <div id="body"><p id="help" class="hint"></p><div id="capture-actions" class="grid"><button data-k="text">${symbols.plus}<span></span></button><button data-k="visible">${symbols.review}<span></span></button></div>
       <details id="extra-controls"><summary>${symbols.dots}<span id="more"></span>${symbols.next}</summary><div class="grid"><button data-k="value"></button><button data-k="hidden"></button><button data-k="no-page-error"></button><button data-k="checkpoint"></button><button id="pin"></button><button id="move"></button></div></details>
@@ -267,8 +269,21 @@ function installToolbar(i18n, symbols, symbolNotice, leastObscured) {
         position();
       });
     }, true);
+    const preview = el('preview');
+    window.__buggpsPreviewTarget = target => {
+      preview.hidden = true;
+      if (!target || !window.__buggpsPickKind) return;
+      const box = target.getBoundingClientRect();
+      if (!box.width || !box.height) return;
+      Object.assign(preview.style, {
+        left: box.left - 3 + 'px', top: box.top - 3 + 'px', width: box.width + 6 + 'px', height: box.height + 6 + 'px',
+      });
+      preview.hidden = false;
+    };
+    window.addEventListener('resize', () => { preview.hidden = true; });
     const render = () => {
       const picking = Boolean(window.__buggpsPickKind);
+      if (!picking) preview.hidden = true;
       const status = state.stopped ? tr('stopped') : finishing ? tr('syncing') : picking ? tr('picking') : state.issueCount ? tr('issueShort', { n: state.issueCount }) : notice ? tr(notice) : tr('recording');
       text(el('status'), status + ' · ' + tr('steps', { n: state.stepCount }));
       const section = root.querySelector('section');
