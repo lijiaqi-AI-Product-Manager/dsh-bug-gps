@@ -43,8 +43,14 @@ section+section{border-top:1px solid var(--line)}
 .track li:last-child:before{display:none}
 .track li:after{content:"";position:absolute;top:0;left:0;width:14px;height:14px;border-radius:50%;background:currentColor;box-shadow:0 0 0 6px var(--paper)}
 .track small{display:block;margin-top:4px}
+.track .pending{color:var(--mute)}
+.track .phase{display:block;margin-top:8px;font-weight:650}
+.track .tag{font-size:12px}
+.track .number{color:var(--ink)}
+.track .pending:after{background:var(--paper);border:2px dashed var(--mute);box-sizing:border-box}
+.track .review:after,.track .fail:after{border-radius:2px;transform:rotate(45deg)}
 .track h3,.track .tag{color:var(--ink)}
-.track .number{font-size:24px;font-weight:750;display:block;margin:7px 0 0}
+.track .number{font-size:21px;font-weight:720;display:block;margin:3px 0}
 .details{display:grid;grid-template-columns:1fr 1fr;gap:32px;margin-top:22px}
 ol.bars{padding:0;list-style:none;margin-top:12px}
 .bars li{display:grid;grid-template-columns:auto 1fr auto;align-items:center;column-gap:12px;margin-bottom:10px}

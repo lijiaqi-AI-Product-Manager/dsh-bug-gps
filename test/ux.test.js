@@ -91,3 +91,16 @@ test('first screen pairs the historical verdict with scoped advice instead of a 
   assert.match(html, /Copyright .* Jakub Antalik/);
   assert.doesNotMatch(html, /<script|src=|本次验证通过/);
 });
+
+test('an expected RED control is not presented as a broken verification', () => {
+  const control = { status: 'REPRODUCED', tally: { fail: 3 } };
+  const html = renderReport(example({ control, matchesOriginal: true }));
+  assert.match(html, /class="verified"><h3>Original code control<\/h3><span class="phase">Same failure reproduced/);
+  assert.match(renderReport(example({ control, matchesOriginal: false })), /Original failure not matched/);
+  assert.match(renderReport(example({ control: null })), /No record/);
+});
+test('a changed contract never borrows RED from another baseline', () => {
+  const data = example({ sameContract: false });
+  data.original = { status: 'REPRODUCED', tally: { fail: 23 } };
+  assert.doesNotMatch(renderReport(data), /23 failed/);
+});

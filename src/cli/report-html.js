@@ -32,12 +32,20 @@ export function renderReport(report, language = 'en') {
     if (!pairs.length) return '—';
     return pairs.map(([outcome, n]) => escape(n) + ' ' + (outcome === 'pass' ? t('次通过', 'passed') : outcome === 'fail' ? t('次失败', 'failed') : escape(outcome))).join(' · ');
   };
-  const block = (label, phase) => {
+  const block = (label, phase, expected, matchedFailure) => {
     const state = phase?.status;
-    const color = state === 'REPRODUCED' ? 'fail' : state === 'NOT_REPRODUCED' ? 'verified' : 'review';
+    const reproduced = state === 'REPRODUCED';
+    const passed = state === 'NOT_REPRODUCED';
+    const color = !state ? 'pending' : matchedFailure === false ? 'review'
+      : state === expected ? 'verified' : reproduced || passed ? 'fail' : 'review';
+    const description = !state ? t('无记录', 'No record')
+      : matchedFailure === false ? t('与原问题不符', 'Original failure not matched')
+        : matchedFailure === true && reproduced ? t('原问题再次出现', 'Same failure reproduced')
+          : reproduced ? t('问题已复现', 'Failure reproduced')
+            : passed ? t('未复现问题', 'Not reproduced') : t('需检查此阶段', 'Review this phase');
     const origin = phase?.sameOrigin === false ? t('来源未确认', 'Unconfirmed origin') : '';
-    return `<li class="${color}"><h3>${label}</h3><span class="number">${tally(phase)}</span>
-      <span class="tag">${escape(state ?? t('无记录', 'No record'))}</span>
+    return `<li class="${color}"><h3>${label}</h3><span class="phase">${description}</span><span class="number">${tally(phase)}</span>
+      ${state ? `<span class="tag">${escape(state)}</span>` : ''}
       <small>${[ms(phase?.durationMs), origin].filter(Boolean).join(' · ')}</small></li>`;
   };
   const metrics = [
@@ -100,9 +108,9 @@ ${gap ? `<div class="note warn">${t('部分证据不可用，以下仅展示可�
 <section><h2>${t('最近一次验证', 'Latest verification')}</h2>
 <p class="sub">${t('检查类型', 'Checks')} · <code>${checks}</code></p>
 <ol class="track">
-${block(t('锁定时的失败', 'Original failure'), last && !last.sameContract ? null : original)}
-${block(t('修复后的代码', 'Candidate'), last?.candidate)}
-${block(t('独立原代码对照', 'Original code control'), last?.control)}</ol>
+${block(t('锁定时的失败', 'Original failure'), last && !last.sameContract ? null : original, 'REPRODUCED')}
+${block(t('修复后的代码', 'Candidate'), last?.candidate, 'NOT_REPRODUCED')}
+${block(t('独立原代码对照', 'Original code control'), last?.control, 'REPRODUCED', last?.matchesOriginal)}</ol>
 ${last ? diagnostics(last) : ''}
 </section>
 ${trace ? `<section><h2>${t('候选代码回放', 'Candidate replay')}</h2>
