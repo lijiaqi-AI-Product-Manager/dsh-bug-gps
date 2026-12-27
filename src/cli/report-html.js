@@ -101,9 +101,12 @@ ${diagnostics(run)}
   const trace = last?.candidate?.trace;
   const rows = trace?.slowest?.filter(row => row.step && row.meanMs !== null) ?? [];
   const max = Math.max(1, ...rows.map(row => row.meanMs));
+  const sampleLabel = row => Number.isSafeInteger(row.samples)
+    ? (zh ? row.samples + ' 次计时' : row.samples + (row.samples === 1 ? ' timing' : ' timings')) : '';
   const bars = rows.map(row => {
     const width = Math.max(0, Math.min(100, Math.round(row.meanMs * 100 / max))) || 0;
-    return `<li><span>${step} ${escape(row.step)}</span><span class="rail" aria-hidden="true"><b style="width:${width}%"></b></span><code>${ms(row.meanMs)}</code></li>`;
+    return `<li><span>${step} ${escape(row.step)}</span><span class="rail" aria-hidden="true"><b style="width:${width}%"></b></span><code>${ms(row.meanMs)}</code>
+      <small>${[row.maxMs != null && t('峰值 ', 'Peak ') + ms(row.maxMs), sampleLabel(row)].filter(Boolean).join(' · ')}</small></li>`;
   }).join('');
   const link = t('查看运行记录', 'Run history');
   const checks = contract.checks.map(escape).join(' · ') + (contract.moreChecks ? ' +' + escape(contract.moreChecks) : '');
@@ -140,7 +143,7 @@ ${block(t('独立原代码对照', 'Original code control'), last?.control, 'REP
 ${last ? diagnostics(last) : ''}
 </section>
 ${trace ? `<section><h2>${t('候选代码回放', 'Candidate replay')}</h2>
-<div class="details"><div><h3>${t('操作平均耗时', 'Mean action time')}</h3><ol class="bars">${bars}</ol>
+<div class="details"><div><h3>${t('操作平均耗时', 'Mean action time')}</h3>${bars ? `<ol class="bars">${bars}</ol>` : `<p>${t('暂无已完成的操作计时。', 'No action timings were recorded.')}</p>`}
 <small>${t('只统计完成计时的操作，最多显示五步。', 'Up to five steps with recorded action times.')}</small></div>
 <div><h3>${t('观察与异常', 'Sampling and failures')}</h3>
 <p>${t('每轮最少采样', 'Minimum samples per run')} · <code>${escape(last.candidate.minimumSamples)}</code></p>

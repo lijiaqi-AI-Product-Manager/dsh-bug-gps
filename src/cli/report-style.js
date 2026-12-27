@@ -59,6 +59,8 @@ section+section{border-top:1px solid var(--line)}
 .trials code:last-child{text-align:right}
 ol.bars{padding:0;list-style:none;margin-top:12px}
 .bars li{display:grid;grid-template-columns:auto 1fr auto;align-items:center;column-gap:12px;margin-bottom:10px}
+.bars small{grid-column:1/-1;font-size:13px;color:var(--mute)}
+.bars small:empty{display:none}
 .rail{background:var(--line);height:7px;border-radius:6px}
 .rail b{display:block;background:var(--teal);height:100%;border-radius:6px}
 .note{padding:14px 18px;background:var(--soft);margin-top:22px;border-radius:8px}

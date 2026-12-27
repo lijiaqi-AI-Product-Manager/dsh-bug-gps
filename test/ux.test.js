@@ -118,3 +118,12 @@ test('trial projection never interpolates an untrusted outcome or external marku
   assert.match(html, /&lt;iframe&gt;/);
   assert.doesNotMatch(html, /secret-value|<iframe>/);
 });
+
+test('timing comparison explains denominators and peaks without invented measurements', () => {
+  const candidate = { trace: { slowest: [{ step: 2, meanMs: 100, maxMs: 195, samples: 2 }] } };
+  assert.match(renderReport(example({ candidate })), /Peak 195 ms · 2 timings/);
+  assert.match(renderReport(example({ candidate }), 'zh-CN'), /峰值 195 ms · 2 次计时/);
+  candidate.trace.slowest = [];
+  assert.match(renderReport(example({ candidate })), /No action timings/);
+  assert.doesNotMatch(renderReport(example({ candidate })), /Peak 0/);
+});
