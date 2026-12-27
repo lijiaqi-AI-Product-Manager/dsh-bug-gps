@@ -139,3 +139,10 @@ test('the review filter is useful only for mixed evidence and separates omitted 
   assert.match(html, /Earlier runs outside this export · 9/);
   assert.match(html, /class="supported"/);
 });
+
+test('offline palettes respond to system contrast without altering the print export', () => {
+  const html = renderReport(example());
+  assert.match(html, /@media screen and \(prefers-color-scheme:dark\)/);
+  assert.match(html, /@media \(forced-colors:active\)/);
+  assert.doesNotMatch(html, /@import|<script|url\(/);
+});
