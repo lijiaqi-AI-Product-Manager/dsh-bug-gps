@@ -104,3 +104,17 @@ test('a changed contract never borrows RED from another baseline', () => {
   data.original = { status: 'REPRODUCED', tally: { fail: 23 } };
   assert.doesNotMatch(renderReport(data), /23 failed/);
 });
+
+test('trial sample shows slow failures, step and check, with explicit omissions', () => {
+  const trace = { sample: [{ run: 1, outcome: 'fail', step: 4, check: 7, late: true, ms: 93 }], omitted: 18 };
+  const en = renderReport(example({ candidate: { trace } }));
+  for (const s of ['Failed · Late', 'Step 4 · Check 7', '93 ms', 'Other trials omitted · 18']) assert.ok(en.includes(s), s);
+  assert.match(renderReport(example({ candidate: { trace } }), 'zh-CN'), /失败 · 延迟/);
+  assert.doesNotMatch(renderReport(example()), /Trial sample/);
+});
+test('trial projection never interpolates an untrusted outcome or external markup', () => {
+  const trace = { sample: [{ run: '<iframe>', outcome: 'secret-value', step: '<b>' }] };
+  const html = renderReport(example({ candidate: { trace } }));
+  assert.match(html, /&lt;iframe&gt;/);
+  assert.doesNotMatch(html, /secret-value|<iframe>/);
+});

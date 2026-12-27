@@ -72,6 +72,32 @@ ${diagnostics(run)}
       <p class="sub">${patchName(run.patch)} · ${t('代码树', 'Tree')} <code>${escape(run.tree)}</code> · <code>${escape(run.evaluator)}</code></p></div>
     </details>`;
   };
+  const trialList = trace => {
+    if (!trace.sample?.length) return '';
+    const outcome = value => {
+      switch (value) {
+        case 'pass': return t('通过', 'Passed');
+        case 'fail': return t('失败', 'Failed');
+        case 'step-error': return t('操作异常', 'Action error');
+        case 'env-error': return t('环境异常', 'Environment error');
+        case 'precondition-fail': return t('前置条件不符', 'Precondition failed');
+        case 'budget-exhausted': return t('超出预算', 'Budget exceeded');
+        case 'aborted': return t('中断', 'Aborted');
+        case 'test-invalid': return t('用例无效', 'Invalid case');
+        default: return t('未知', 'Unknown');
+      }
+    };
+    const sample = trace.sample.slice(0, 12);
+    return `<div class="trials"><h3>${t('回放样本', 'Trial sample')}</h3><ol>${sample.map(row => {
+      const at = [row.step && step + ' ' + escape(row.step),
+        row.check && t('检查 ', 'Check ') + escape(row.check)].filter(Boolean);
+      return `<li><code>#${escape(row.run)}</code>
+        <strong class="${row.outcome === 'pass' ? 'verified' : 'fail'}">${outcome(row.outcome)}${row.late ? t(' · 延迟', ' · Late') : ''}</strong>
+        <span>${at.join(' · ')}</span><code>${ms(row.ms)}</code></li>`;
+    }).join('')}</ol>
+    ${trace.omitted ? `<small>${t('未列出其余轮次', 'Other trials omitted')} · ${escape(trace.omitted)}</small>` : ''}
+    </div>`;
+  };
   const trace = last?.candidate?.trace;
   const rows = trace?.slowest?.filter(row => row.step && row.meanMs !== null) ?? [];
   const max = Math.max(1, ...rows.map(row => row.meanMs));
@@ -119,7 +145,7 @@ ${trace ? `<section><h2>${t('候选代码回放', 'Candidate replay')}</h2>
 <div><h3>${t('观察与异常', 'Sampling and failures')}</h3>
 <p>${t('每轮最少采样', 'Minimum samples per run')} · <code>${escape(last.candidate.minimumSamples)}</code></p>
 <p>${t('最大采样间隔', 'Largest sample gap')} · <code>${ms(trace.peakGapMs)}</code></p>
-<p>${t('延迟失败', 'Late failures')} · <code>${escape(trace.lateFailures)}</code>　${t('页面错误', 'Page errors')} · <code>${escape(trace.pageErrors)}</code></p></div></div></section>` : ''}
+<p>${t('延迟失败', 'Late failures')} · <code>${escape(trace.lateFailures)}</code>　${t('页面错误', 'Page errors')} · <code>${escape(trace.pageErrors)}</code></p></div></div>${trialList(trace)}</section>` : ''}
 <section id="history"><div class="row"><h2>${t('运行记录', 'Run history')}</h2><small>${t('按完成时间倒序', 'Newest completion first')} · ${runs.length} / ${escape(report.total)}</small></div>
 ${runs.map(detail).join('') || `<p>${t('尚无记录', 'No runs yet')}</p>`}
 <div class="note commands">${t('在受信任的原项目中运行', 'In the trusted project, run')} <code>buggps status <span>--require-verified</span></code> ${t('核对当前代码。需要重新回放时，使用', 'to check current evidence. For a new replay use')} <code>buggps verify <span>--id &lt;id&gt;</span></code></div>

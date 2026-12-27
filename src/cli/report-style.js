@@ -52,6 +52,11 @@ section+section{border-top:1px solid var(--line)}
 .track h3,.track .tag{color:var(--ink)}
 .track .number{font-size:21px;font-weight:720;display:block;margin:3px 0}
 .details{display:grid;grid-template-columns:1fr 1fr;gap:32px;margin-top:22px}
+.trials{margin-top:22px}
+.trials ol{list-style:none;padding:0;margin:10px 0}
+.trials li{display:grid;grid-template-columns:44px 1fr 1fr auto;gap:12px;border-top:1px solid var(--line);align-items:center;padding:9px 0;font-size:14px}
+.trials span{color:var(--mute)}
+.trials code:last-child{text-align:right}
 ol.bars{padding:0;list-style:none;margin-top:12px}
 .bars li{display:grid;grid-template-columns:auto 1fr auto;align-items:center;column-gap:12px;margin-bottom:10px}
 .rail{background:var(--line);height:7px;border-radius:6px}
@@ -77,6 +82,10 @@ footer{padding:26px 0 36px;align-items:start;font-size:13px;color:var(--mute);fl
 }
 @media screen and (max-width:720px){
   .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .trials li{grid-template-columns:32px minmax(0,1fr) minmax(65px,auto);gap:4px 8px}
+  .trials span{grid-column:2/-1}
+  .trials span:empty{display:none}
+  .trials code:last-child{grid-column:3;grid-row:1}
   .track,.details{grid-template-columns:minmax(0,1fr)}
   .track li{padding:0 0 20px 32px}
   .track li:before{width:2px;height:100%;top:6px;left:6px}
@@ -107,6 +116,8 @@ footer{padding:26px 0 36px;align-items:start;font-size:13px;color:var(--mute);fl
   .track li{padding-top:18px}
   .note{padding:10px 12px}
   .detail{padding:4px 0 10px}
+  .trials{margin-top:9px}
+  .trials li{font-size:12px;padding:3px 0;break-inside:avoid}
   .bars li{margin-bottom:4px}
   body{border:0}
   header a{display:none}
